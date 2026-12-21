@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "models": [
+    { "id": "gemma3-1b", "name": "Gemma 3 1B", "file": "gemma-3-1b-it-qat-Q4_0.gguf",
+      "url": "https://huggingface.co/ggml-org/gemma-3-1b-it-qat-GGUF/resolve/main/gemma-3-1b-it-qat-Q4_0.gguf",
+      "sha256": "ef60e4e91a738c99ae9976b050657dfe68a4007a0ccca121b55ec0c413dccd58",
+      "size_bytes": 720425600, "min_ram_gb": 4, "recommended_ram_gb": 4 },
+    { "id": "gemma3-4b", "name": "Gemma 3 4B", "file": "gemma-3-4b-it-qat-Q4_0.gguf",
+      "url": "https://huggingface.co/ggml-org/gemma-3-4b-it-qat-GGUF/resolve/main/gemma-3-4b-it-qat-Q4_0.gguf",
+      "sha256": "ee91c3e7a4ab95d8c95672f9fcb58bf236b257e9f217966bcf53a5a6df4ab49a",
+      "size_bytes": 2526080992, "min_ram_gb": 8, "recommended_ram_gb": 8 },
+    { "id": "gemma3-12b", "name": "Gemma 3 12B", "file": "gemma-3-12b-it-qat-Q4_0.gguf",
+      "url": "https://huggingface.co/ggml-org/gemma-3-12b-it-qat-GGUF/resolve/main/gemma-3-12b-it-qat-Q4_0.gguf",
+      "sha256": "7fffee00e76e4b75dc6f9acca43b991d181f2b9483307564938fd4b391aad364",
+      "size_bytes": 7131017792, "min_ram_gb": 16, "recommended_ram_gb": 24 },
+    { "id": "gemma3-27b", "name": "Gemma 3 27B", "file": "gemma-3-27b-it-qat-Q4_0.gguf",
+      "url": "https://huggingface.co/ggml-org/gemma-3-27b-it-qat-GGUF/resolve/main/gemma-3-27b-it-qat-Q4_0.gguf",
+      "sha256": "548d816c3189dbcdaff663ea024fb67631e561945ffceb066093d3d522773010",
+      "size_bytes": 15908791488, "min_ram_gb": 32, "recommended_ram_gb": 48 }
+  ]
+}

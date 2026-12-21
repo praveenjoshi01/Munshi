@@ -1,0 +1,16 @@
+# Build output (any level, including workspace-author/)
+.build/
+build/
+*.dmg
+
+# Downloaded third-party runtime and model files: fetched, never committed
+vendor/
+models/
+*.gguf
+
+# Local configuration
+**/config/google_client_id.txt
+
+# Snapshots and OS files
+workspace-author-v0.1/
+.DS_Store
