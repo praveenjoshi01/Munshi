@@ -5,6 +5,9 @@ let package = Package(
     name: "Munshi",
     platforms: [.macOS(.v13)],
     targets: [
-        .executableTarget(name: "Munshi", path: "Sources/Munshi")
+        // Platform-neutral rules shared with the future Windows, iPhone and Android apps (Foundation only).
+        .target(name: "MunshiCore", path: "Sources/MunshiCore"),
+        // The macOS menu-bar app.
+        .executableTarget(name: "Munshi", dependencies: ["MunshiCore"], path: "Sources/Munshi"),
     ]
 )

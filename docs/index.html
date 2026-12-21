@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Munshi: get started on your Mac</title>
+<meta name="description" content="Munshi fixes and polishes your writing in any Mac app with an AI model that runs on your Mac. Build it from GitHub in a few minutes.">
+<link rel="icon" href="assets/munshi-icon.png">
+<style>
+  :root {
+    --ink: #141852; --ink-2: #3B41C5; --saffron: #F6A623; --paper: #ffffff;
+    --bg: #f7f7fb; --text: #1d1f33; --muted: #5d6079; --line: #e3e4ee; --code-bg: #10133f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0d0f2b; --paper: #151845; --text: #eceef9; --muted: #a9acc9; --line: #262a5e; --code-bg: #0a0c24; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  a { color: var(--ink-2); }
+  @media (prefers-color-scheme: dark) { a { color: #9ea3ff; } }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 24px; }
+
+  header.hero { background: linear-gradient(135deg, var(--ink-2), var(--ink)); color: #fff; padding: 56px 0 64px; }
+  .hero .wrap { display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: center; }
+  .hero h1 { font-size: 46px; line-height: 1.1; margin: 0 0 12px; letter-spacing: -0.5px; }
+  .hero p.tag { font-size: 21px; margin: 0 0 24px; color: #dfe1ff; }
+  .hero img { width: 168px; height: 168px; filter: drop-shadow(0 10px 24px rgba(0,0,0,.35)); }
+  .pill { display: inline-block; font-size: 13px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase;
+          background: rgba(246,166,35,.18); color: var(--saffron); border: 1px solid rgba(246,166,35,.5);
+          border-radius: 999px; padding: 3px 12px; margin-bottom: 16px; }
+  .cta { display: inline-block; background: var(--saffron); color: #1b1300; font-weight: 700; text-decoration: none;
+         padding: 12px 22px; border-radius: 10px; margin-right: 12px; }
+  .cta.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.45); font-weight: 600; }
+  @media (max-width: 640px) { .hero .wrap { grid-template-columns: 1fr; } .hero img { width: 112px; height: 112px; order: -1; } .hero h1 { font-size: 36px; } }
+
+  section { padding: 48px 0 8px; }
+  h2 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.3px; }
+  h2 + p.lead { color: var(--muted); margin-top: 0; }
+  h3 { font-size: 19px; margin: 0 0 6px; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-top: 20px; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .card .k { font-size: 13px; font-weight: 700; color: var(--saffron); text-transform: uppercase; letter-spacing: .5px; }
+  .example { font-size: 15px; color: var(--muted); margin-top: 10px; border-left: 3px solid var(--saffron); padding-left: 10px; }
+  .example b { color: var(--text); font-weight: 600; }
+
+  ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 24px 0 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 0 0 28px 64px; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: -2px; width: 42px; height: 42px; border-radius: 12px;
+                          background: var(--ink); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 18px; }
+  @media (prefers-color-scheme: dark) { ol.steps > li::before { background: var(--ink-2); } }
+  ol.steps > li::after { content: ""; position: absolute; left: 20px; top: 46px; bottom: 6px; width: 2px; background: var(--line); }
+  ol.steps > li:last-child::after { display: none; }
+  .opt { font-size: 12px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; margin-left: 8px; vertical-align: 2px; }
+
+  pre { background: var(--code-bg); color: #e8eaff; padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 14.5px; line-height: 1.5; margin: 10px 0; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  p code, li code, td code { background: rgba(59,65,197,.1); padding: 1px 6px; border-radius: 5px; font-size: 14.5px; }
+  pre .c { color: #8f94c9; }
+  kbd { font-family: inherit; font-size: 14px; background: var(--paper); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; }
+
+  .note { background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--ink-2); border-radius: 10px; padding: 12px 16px; margin: 12px 0; font-size: 15.5px; }
+  .note.warn { border-left-color: var(--saffron); }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 15.5px; background: var(--paper); border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+
+  details { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 10px 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  details[open] summary { margin-bottom: 8px; }
+
+  footer { margin-top: 56px; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14.5px; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <span class="pill">macOS preview · free · open source</span>
+      <h1>Munshi</h1>
+      <p class="tag">Write it your way. Munshi makes it right, on your Mac, privately.</p>
+      <a class="cta" href="#install">Get started</a>
+      <a class="cta ghost" href="https://github.com/praveenjoshi01/Munshi">View on GitHub</a>
+    </div>
+    <img src="assets/munshi-icon.png" alt="Munshi app icon: the Hindi letter म with a saffron headline">
+  </div>
+</header>
+
+<main class="wrap">
+
+<section>
+  <h2>What it does</h2>
+  <p class="lead">A <em>munshi</em> was the trusted scribe who turned what you said into a well-written letter. Munshi does the same for what you type, in almost any Mac app.</p>
+  <div class="cards">
+    <div class="card">
+      <div class="k">⌃⌥F · Fix</div>
+      <h3>Corrects your mistakes</h3>
+      <p>Spelling, grammar and punctuation, with your own words and tone kept. Hinglish stays Hinglish.</p>
+      <div class="example">i has went to office yesterday and meet the client<br><b>I went to the office yesterday and met the client.</b></div>
+    </div>
+    <div class="card">
+      <div class="k">⌃⌥P · Polish</div>
+      <h3>Makes it professional</h3>
+      <p>Rewrites your text as clear English, from English, Hindi or Hinglish.</p>
+      <div class="example">kal meeting hai, please sab log time pe aa jana<br><b>There is a meeting scheduled for tomorrow. Please ensure everyone arrives on time.</b></div>
+    </div>
+    <div class="card">
+      <div class="k">Private by design</div>
+      <h3>Never leaves your Mac</h3>
+      <p>The AI model runs on your Mac. Your text is never uploaded, stored or used for training. Only the one-time model download uses the internet.</p>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <h2>Install from GitHub</h2>
+  <p class="lead">Until the signed download is ready, you build Munshi yourself. It takes about ten minutes, most of it the model download, and needs no programming.</p>
+
+  <table>
+    <tr><th>You need</th><th></th></tr>
+    <tr><td>A Mac with Apple silicon</td><td>M1 or later (Apple menu → About This Mac shows “Chip: Apple M…”). Intel Macs are not supported.</td></tr>
+    <tr><td>macOS 13 Ventura or later</td><td></td></tr>
+    <tr><td>Free disk space</td><td>About 1 GB for the build, plus 2.5 GB for the recommended starter model.</td></tr>
+  </table>
+
+  <ol class="steps">
+    <li>
+      <h3>Install Apple's Command Line Tools</h3>
+      <p>Open <b>Terminal</b> (press <kbd>⌘</kbd> <kbd>Space</kbd>, type “Terminal”, press <kbd>Return</kbd>) and run:</p>
+      <pre><code>xcode-select --install</code></pre>
+      <p>Click <b>Install</b> in the window that appears and wait for it to finish. If it says the tools are already installed, go to the next step. You do not need Xcode.</p>
+    </li>
+    <li>
+      <h3>Download Munshi's code</h3>
+      <pre><code>git clone https://github.com/praveenjoshi01/Munshi.git
+cd Munshi</code></pre>
+    </li>
+    <li>
+      <h3>Create a local signing certificate <span class="opt">RECOMMENDED · ONCE</span></h3>
+      <pre><code>scripts/make_signing_cert.sh</code></pre>
+      <p>This lets macOS remember Munshi's shortcut permission when you update. It stays on your Mac and can sign only your own builds.</p>
+      <div class="note warn">macOS asks for your <b>Mac login password</b> (the one you unlock your Mac with). During the next step it may ask again whether <code>codesign</code> may use the key: enter the same password and click <b>Always Allow</b>.</div>
+    </li>
+    <li>
+      <h3>Build and install</h3>
+      <pre><code>scripts/install.sh</code></pre>
+      <p>This downloads and verifies the model runtime (<a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a>, about 18 MB), builds Munshi, puts it in your <b>Applications</b> folder and opens it. The first build takes a minute or two.</p>
+    </li>
+    <li>
+      <h3>Choose a model</h3>
+      <p>The <b>Munshi Setup</b> window lists the models that fit your Mac's memory. Nothing downloads until you click <b>Download</b>.</p>
+      <div class="note"><b>Start with Gemma 3 4B</b> (2.5 GB): quick, and good enough to try. Larger models are better at grammar but slower and bigger. Avoid the 1B model; it is too weak for real use. When the window says the model is installed and ready, close it.</div>
+    </li>
+    <li>
+      <h3>Find <b>म</b> in the menu bar</h3>
+      <p>Munshi lives in the menu bar at the top right of the screen as the letter <b>म</b>, not in the Dock.</p>
+      <div class="note warn">On MacBooks with a notch, macOS hides menu-bar icons that don't fit. If you can't see <b>म</b>, click the desktop so Finder's short menu is showing, or hold <kbd>⌘</kbd> and drag some other icons out of the menu bar.</div>
+    </li>
+    <li>
+      <h3>Allow the shortcuts</h3>
+      <p>Select some text in Notes and press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>F</kbd>. macOS asks to let Munshi control your Mac: open <b>System Settings</b> from the prompt and switch <b>Munshi</b> on under Privacy &amp; Security → Accessibility.</p>
+      <p>Munshi needs this only to copy your selection and paste the result back. Click <b>म</b>: the menu should now say <b>“Shortcuts: allowed”</b>.</p>
+    </li>
+    <li>
+      <h3>Write</h3>
+      <p>Select text in Mail, Notes, Pages, Slack, a browser or almost any other app, then:</p>
+      <table>
+        <tr><td><kbd>⌃</kbd><kbd>⌥</kbd><kbd>F</kbd></td><td><b>Fix</b>: correct mistakes, keep your words</td></tr>
+        <tr><td><kbd>⌃</kbd><kbd>⌥</kbd><kbd>P</kbd></td><td><b>Polish</b>: rewrite as professional English</td></tr>
+        <tr><td>Right-click → Services</td><td><b>Munshi: Fix</b> or <b>Munshi: Polish</b> (no permission needed; works in most native Mac apps)</td></tr>
+      </table>
+      <p>The selection is replaced where it was. The first use after starting takes about ten seconds while the model loads; after that it's about a second.</p>
+    </li>
+  </ol>
+</section>
+
+<section>
+  <h2>Update, change model, uninstall</h2>
+  <h3 style="margin-top:16px">Update to the latest version</h3>
+  <pre><code>cd Munshi
+git pull
+scripts/install.sh</code></pre>
+  <h3>Change or add a model</h3>
+  <p>Click <b>म</b> → <b>Download models…</b> to get another model, and <b>Model</b> to switch between installed ones.</p>
+  <h3>Uninstall</h3>
+  <pre><code><span class="c"># quit Munshi from its menu first</span>
+rm -rf /Applications/Munshi.app
+rm -rf ~/Library/Application\ Support/Munshi   <span class="c"># downloaded models</span>
+tccutil reset Accessibility app.munshi.mac      <span class="c"># shortcut permission</span></code></pre>
+</section>
+
+<section>
+  <h2>If something doesn't work</h2>
+  <details>
+    <summary>Pressing ⌃⌥F or ⌃⌥P does nothing, or macOS keeps asking for permission</summary>
+    <p>Click <b>म</b> and read the “Shortcuts” line. If it says “not allowed”, remove every old Munshi entry and grant it again:</p>
+    <pre><code>tccutil reset Accessibility app.munshi.mac</code></pre>
+    <p>Then quit and reopen Munshi, press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>F</kbd> on selected text, and switch Munshi on when asked. If this happens after every update, run step 3 (the signing certificate) and reinstall.</p>
+  </details>
+  <details>
+    <summary>“The model's reply was not an edit of your text, so nothing was changed.”</summary>
+    <p>The model answered your text instead of editing it, which small models sometimes do with questions and instructions. Munshi caught it and left your text alone. A larger model makes this rarer.</p>
+  </details>
+  <details>
+    <summary>Munshi is missing from the right-click Services menu</summary>
+    <p>macOS can take a minute (or a log-out) to notice new services. You can also switch them on in System Settings → Keyboard → Keyboard Shortcuts → Services → Text. Apps that draw their own menus (Chrome, Slack, VS Code) may not show Services at all; use the keyboard shortcuts there.</p>
+  </details>
+  <details>
+    <summary>“No model is installed”</summary>
+    <p>Click <b>म</b> → <b>Download models…</b>, pick a model and click <b>Download</b>.</p>
+  </details>
+  <details>
+    <summary>The build fails</summary>
+    <p>Check that you're on an Apple-silicon Mac with macOS 13 or later, and that step 1 finished. Then run <code>scripts/install.sh</code> again. If it still fails, <a href="https://github.com/praveenjoshi01/Munshi/issues">open an issue</a> with the last lines of the output.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Good to know</h2>
+  <ul>
+    <li><b>No account needed</b> when you build it yourself: sign-in is switched off in builds from source.</li>
+    <li><b>What goes over the internet:</b> the runtime and model downloads, once. Your text never does; the model runs on <code>127.0.0.1</code> on your Mac.</li>
+    <li><b>Models</b> come from Hugging Face under their own terms (Gemma models: the Gemma Terms of Use), and are checked against a fixed size and SHA-256 before use.</li>
+    <li><b>Coming next:</b> a signed one-click download, a floating Fix/Polish button next to selected text, and then Windows, iPhone and Android. See the <a href="https://github.com/praveenjoshi01/Munshi/blob/main/ROADMAP.md">roadmap</a>.</li>
+  </ul>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">Munshi is a free, open-source preview. Built on <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a>. · <a href="https://github.com/praveenjoshi01/Munshi">GitHub</a></div>
+</footer>
+
+</body>
+</html>

@@ -11,7 +11,9 @@ A *munshi* was the trusted scribe who turned what you said into a well-written l
 
 Select text in almost any app and press **⌃⌥F** (Fix) or **⌃⌥P** (Polish), or right-click → **Services → Munshi: Fix / Munshi: Polish**. The selection is replaced in place.
 
-Status: macOS prototype (v0.2). Windows, iPhone and Android are planned, in that order.
+Status: macOS preview (v0.2). Windows, iPhone and Android follow, in that order: see the [roadmap](ROADMAP.md).
+
+**New here? Follow the [getting-started guide](https://praveenjoshi01.github.io/Munshi/)** to build and install Munshi from this repository in about ten minutes.
 
 ## How it works
 
@@ -26,15 +28,18 @@ Status: macOS prototype (v0.2). Windows, iPhone and Android are planned, in that
 Requirements: a Mac with Apple silicon, macOS 13 or later, and the Command Line Tools (`xcode-select --install`).
 
 ```bash
-scripts/fetch_engine.sh        # once: downloads and verifies the llama.cpp runtime into vendor/engine/
-scripts/build.sh               # builds build/Munshi.app
-open build/Munshi.app
+scripts/make_signing_cert.sh   # optional, once per Mac: keeps the shortcut permission across updates
+scripts/install.sh             # fetches the runtime, builds, installs to /Applications and opens Munshi
 ```
 
-Optional:
+`scripts/install.sh` runs these, which you can also run on their own:
 
-- **Google sign-in**: create an OAuth client of type *iOS* with bundle ID `app.munshi.mac` and put its client ID on one line in `config/google_client_id.txt` (ignored by git). Without it the app runs as a development build with no sign-in.
-- **Keeping the Accessibility permission across rebuilds**: run `scripts/make_signing_cert.sh` once. It creates a local self-signed code-signing certificate, so each build keeps the same signature and macOS does not forget the permission the shortcuts need. Distribution to other Macs needs an Apple Developer ID instead.
+```bash
+scripts/fetch_engine.sh        # downloads and verifies the llama.cpp runtime into vendor/engine/
+scripts/build.sh               # builds build/Munshi.app (ad-hoc signed)
+```
+
+Optional Google sign-in: create an OAuth client of type *iOS* with bundle ID `app.munshi.mac` and put its client ID on one line in `config/google_client_id.txt` (ignored by git). Without it the app runs with no sign-in.
 
 Command-line use of the built app:
 
@@ -44,6 +49,19 @@ build/Munshi.app/Contents/MacOS/Munshi --download gemma3-4b --accept
 build/Munshi.app/Contents/MacOS/Munshi --fix "i has went to office yesterday"
 build/Munshi.app/Contents/MacOS/Munshi --polish "kal meeting hai, sab log time pe aa jana"
 ```
+
+## Code layout
+
+| Path | What it is |
+|---|---|
+| `core/` | What every platform shares: the Fix/Polish prompts, the pipeline and catalogue rules ([core/README.md](core/README.md)), real-model test sentences |
+| `Sources/MunshiCore/` | That core in Swift, Foundation only (reusable on iPhone); prompts generated from `core/prompts/` |
+| `Sources/Munshi/` | The macOS app: menu bar, Services, shortcuts, setup window, engine process, downloads, sign-in |
+| `Resources/` | Info.plist, model catalogue, app icon |
+| `scripts/` | Build, install, engine fetch, signing certificate, icon and prompt generators |
+| `docs/` | Getting-started page |
+| `design/logo/` | Logo and icon sources |
+| `SPEC.md`, `checks/`, `verify.py` | Behaviour spec, frozen black-box checks, verifier |
 
 ## How it is built and checked
 

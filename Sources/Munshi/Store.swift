@@ -1,30 +1,6 @@
 import Foundation
-
-struct MunshiError: LocalizedError {
-    let message: String
-    init(_ m: String) { message = m }
-    var errorDescription: String? { message }
-}
-
-/// One entry of the model catalogue.
-struct CatalogModel {
-    let id: String
-    let name: String
-    let file: String
-    let url: URL
-    let sha256: String
-    let sizeBytes: Int64
-    let minRamGB: Int
-    let recommendedRamGB: Int
-}
-
-struct ModelStatus {
-    let model: CatalogModel
-    let fits: Bool
-    let recommended: Bool
-    let installed: Bool
-    let inUse: Bool
-}
+// Every file of the Mac app sees the shared core.
+@_exported import MunshiCore
 
 /// Data directory, settings, catalogue, fit rules.
 enum Store {
@@ -79,30 +55,10 @@ enum Store {
     }
 
     static func loadCatalog() throws -> [CatalogModel] {
-        let bad = MunshiError("The model catalogue is missing or invalid.")
-        guard let data = try? Data(contentsOf: catalogURL),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let list = root["models"] as? [Any] else { throw bad }
-        var out: [CatalogModel] = []
-        for item in list {
-            guard let d = item as? [String: Any],
-                  let id = d["id"] as? String, !id.isEmpty,
-                  let name = d["name"] as? String,
-                  let file = d["file"] as? String, !file.isEmpty,
-                  !file.contains("/"), !file.contains(".."),
-                  let urlString = d["url"] as? String,
-                  let sha = d["sha256"] as? String,
-                  let size = (d["size_bytes"] as? NSNumber)?.int64Value, size >= 0,
-                  let minRam = (d["min_ram_gb"] as? NSNumber)?.intValue,
-                  let recRam = (d["recommended_ram_gb"] as? NSNumber)?.intValue,
-                  let url = URL(string: urlString), let scheme = url.scheme?.lowercased(),
-                  let host = url.host?.lowercased() else { throw bad }
-            let loopback = ["127.0.0.1", "localhost", "::1"].contains(host)
-            guard scheme == "https" || (scheme == "http" && loopback) else { throw bad }
-            out.append(CatalogModel(id: id, name: name, file: file, url: url, sha256: sha,
-                                    sizeBytes: size, minRamGB: minRam, recommendedRamGB: recRam))
+        guard let data = try? Data(contentsOf: catalogURL) else {
+            throw MunshiError("The model catalogue is missing or invalid.")
         }
-        return out
+        return try Catalog.parse(data)
     }
 
     // MARK: Fit, installed, in use
@@ -121,30 +77,14 @@ enum Store {
     }
 
     static func recommended(in models: [CatalogModel], ram: Int) -> CatalogModel? {
-        let fitting = models.filter { $0.minRamGB <= ram }
-        var best: CatalogModel?
-        for m in fitting where m.recommendedRamGB <= ram {
-            if best == nil || m.recommendedRamGB > best!.recommendedRamGB { best = m }
-        }
-        if let best { return best }
-        var low: CatalogModel?
-        for m in fitting where low == nil || m.minRamGB < low!.minRamGB { low = m }
-        return low
+        Catalog.recommended(in: models, ram: ram)
     }
 
     static func modelInUse(in models: [CatalogModel], ram: Int) -> CatalogModel? {
-        if let pick = pickedModelID, let m = models.first(where: { $0.id == pick }), isInstalled(m) { return m }
-        if let r = recommended(in: models, ram: ram), isInstalled(r) { return r }
-        return models.first(where: isInstalled)
+        Catalog.inUse(in: models, ram: ram, pick: pickedModelID, isInstalled: isInstalled)
     }
 
     static func statuses(_ models: [CatalogModel]) -> [ModelStatus] {
-        let ram = ramGB
-        let rec = recommended(in: models, ram: ram)?.id
-        let use = modelInUse(in: models, ram: ram)?.id
-        return models.map {
-            ModelStatus(model: $0, fits: $0.minRamGB <= ram, recommended: $0.id == rec,
-                        installed: isInstalled($0), inUse: $0.id == use)
-        }
+        Catalog.statuses(models, ram: ramGB, pick: pickedModelID, isInstalled: isInstalled)
     }
 }
