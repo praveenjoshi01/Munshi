@@ -45,7 +45,7 @@ Command-line use of the built app:
 
 ```bash
 build/Munshi.app/Contents/MacOS/Munshi --models                     # models for this Mac, as JSON
-build/Munshi.app/Contents/MacOS/Munshi --download gemma3-4b --accept
+build/Munshi.app/Contents/MacOS/Munshi --download gemma4-e4b --accept
 build/Munshi.app/Contents/MacOS/Munshi --fix "i has went to office yesterday"
 build/Munshi.app/Contents/MacOS/Munshi --polish "kal meeting hai, sab log time pe aa jana"
 ```
@@ -80,10 +80,9 @@ python3 verify.py workspace-author    # the independent build
 
 ## Known limitations
 
-- Small models sometimes answer the selected text instead of editing it; the request format now marks the text as material, which fixes most cases on the 4B model. The 1B model is not good enough and will likely be dropped.
-- The current request format differs from the frozen v0.2 checks, so `verify.py .` reports 18 of 19 until the v0.3 round updates the spec and checks.
+- Small models occasionally answer the selected text instead of editing it. The request marks the text as material to edit, and the edit check refuses replies that aren't edits; on the default Gemma 4 E4B model this leaves about 2% of cases wrong in `scripts/eval_models.py` (none on Gemma 4 12B).
 - The right-click Services menu is unreliable in apps that draw their own menus (Chrome, Slack, VS Code); the shortcuts work there.
 
 ## Licences
 
-The bundled runtime is llama.cpp (MIT, `vendor/engine/LICENSE` after fetching). Models are downloaded from Hugging Face under their own terms (Gemma models: the Gemma Terms of Use).
+The bundled runtime is llama.cpp (MIT, `vendor/engine/LICENSE` after fetching). Models are downloaded from Hugging Face under their own licences (the default Gemma 4 models: Apache 2.0).

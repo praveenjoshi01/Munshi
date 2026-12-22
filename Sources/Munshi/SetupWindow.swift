@@ -8,11 +8,13 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
     private let status = NSTextField(labelWithString: "")
     private let downloadButton = NSButton(title: "Download", target: nil, action: nil)
     private let cancelButton = NSButton(title: "Cancel", target: nil, action: nil)
+    private let doneButton = NSButton(title: "Done", target: nil, action: nil)
     private var downloader: Downloader?
     var onChange: (() -> Void)?
 
     func show() {
         if window == nil { build() }
+        updateDownloadEnabled()
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }
@@ -52,7 +54,7 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
         radios = []
         for s in statuses {
             var label = "\(s.model.name) — \(Self.gb(s.model.sizeBytes))"
-            if !s.fits { label += " — does not fit this Mac (needs \(s.model.minRamGB) GB RAM)" }
+            if !s.fits { label += " — needs \(s.model.minRamGB) GB" }
             else { label += " — fits this Mac" }
             if s.recommended { label += " — Recommended" }
             if s.installed { label += " — Installed" }
@@ -85,27 +87,40 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
         cancelButton.target = self
         cancelButton.action = #selector(cancelDownload)
         cancelButton.isEnabled = false
-        let row = NSStackView(views: [downloadButton, cancelButton])
+        doneButton.target = self
+        doneButton.action = #selector(done)
+        doneButton.isHidden = true
+        let row = NSStackView(views: [downloadButton, cancelButton, doneButton])
         row.spacing = 8
         stack.addArrangedSubview(row)
 
         w.contentView = stack
         w.setContentSize(stack.fittingSize)
         window = w
+        updateDownloadEnabled()
     }
+
+    private var selected: ModelStatus? { radios.first(where: { $0.0.state == .on })?.1 }
+
+    private func updateDownloadEnabled() {
+        if let s = selected {
+            // Installed state may have changed since the window was built.
+            downloadButton.isEnabled = downloader == nil && s.fits && !Store.isInstalled(s.model)
+        } else {
+            downloadButton.isEnabled = false
+        }
+    }
+
+    @objc private func done() { window?.close() }
 
     @objc private func selectRadio(_ sender: NSButton) {
         for (b, _) in radios { b.state = (b === sender) ? .on : .off }
+        updateDownloadEnabled()
     }
 
     @objc private func startDownload() {
-        guard downloader == nil, let chosen = radios.first(where: { $0.0.state == .on })?.1, chosen.fits else { return }
-        if chosen.installed {
-            try? Store.setPick(chosen.model.id)
-            status.stringValue = "\(chosen.model.name) is already installed and now in use."
-            onChange?()
-            return
-        }
+        guard downloader == nil, let chosen = selected, chosen.fits, !Store.isInstalled(chosen.model) else { return }
+        doneButton.isHidden = true
         let d = Downloader(model: chosen.model)
         downloader = d
         progress.isHidden = false
@@ -118,7 +133,8 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
             let pct = total > 0 ? Double(got) * 100 / Double(total) : 0
             DispatchQueue.main.async {
                 self?.progress.doubleValue = pct
-                self?.status.stringValue = String(format: "Downloading %@… %.0f%%", chosen.model.name, pct)
+                self?.status.stringValue = String(format: "Downloading %@… %.0f%% (%.0f of %.0f MB)", chosen.model.name,
+                                                  pct, Double(got) / 1_000_000, Double(total) / 1_000_000)
             }
         }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -127,17 +143,19 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
                 guard let self else { return }
                 self.downloader = nil
                 self.cancelButton.isEnabled = false
-                self.downloadButton.isEnabled = true
                 for (b, s) in self.radios { b.isEnabled = s.fits }
                 switch result {
                 case .success:
                     try? Store.setPick(chosen.model.id)
                     self.progress.doubleValue = 100
                     self.status.stringValue = "\(chosen.model.name) is installed and ready."
+                    self.doneButton.isHidden = false
+                    self.window?.defaultButtonCell = self.doneButton.cell as? NSButtonCell
                 case .failure(let e):
                     self.progress.isHidden = true
                     self.status.stringValue = "⚠︎ \(e.localizedDescription)"
                 }
+                self.updateDownloadEnabled()
                 self.onChange?()
             }
         }

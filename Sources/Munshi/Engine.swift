@@ -26,7 +26,7 @@ final class Engine {
         let port = try Engine.freePort()
         let p = Process()
         p.executableURL = Engine.binaryURL
-        p.arguments = ["-m", path, "--host", "127.0.0.1", "--port", String(port), "-c", "4096"]
+        p.arguments = ["-m", path, "--host", "127.0.0.1", "--port", String(port), "--reasoning", "off", "-c", "4096"]
         p.standardInput = FileHandle.nullDevice
         p.standardOutput = FileHandle.nullDevice
         p.standardError = FileHandle.nullDevice

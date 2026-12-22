@@ -5,12 +5,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var lastError: String?
     private var askedForAccessibility = false
     private let setup = SetupWindowController()
-    private var busy = false { didSet { statusItem.button?.title = busy ? "म…" : "म" } }
+    private let about = AboutWindowController()
+    private var busy = false { didSet { updateStatusLook() } }
+
+    private func updateStatusLook() {
+        let label = busy ? "Munshi (working…)" : "Munshi"
+        guard let button = statusItem.button else { return }
+        button.toolTip = label
+        button.setAccessibilityLabel(label)
+        button.alphaValue = busy ? 0.4 : 1.0
+    }
+
+    private static func menuBarImage() -> NSImage? {
+        let dir = Store.bundleResources
+        guard let rep1 = NSBitmapImageRep(data: (try? Data(contentsOf: dir.appendingPathComponent("MenuBarIcon.png"))) ?? Data())
+        else { return nil }
+        let image = NSImage(size: NSSize(width: 18, height: 18))
+        image.addRepresentation(rep1)
+        if let d2 = try? Data(contentsOf: dir.appendingPathComponent("MenuBarIcon@2x.png")),
+           let rep2 = NSBitmapImageRep(data: d2) {
+            rep2.size = NSSize(width: 18, height: 18)
+            image.addRepresentation(rep2)
+        }
+        rep1.size = NSSize(width: 18, height: 18)
+        image.isTemplate = true
+        return image
+    }
 
     func applicationDidFinishLaunching(_ note: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.title = "म"
-        statusItem.button?.toolTip = "Munshi"
+        statusItem.button?.title = ""
+        statusItem.button?.image = Self.menuBarImage()
+        statusItem.button?.imagePosition = .imageOnly
+        updateStatusLook()
+        setup.onChange = { [weak self] in self?.about.refresh() }
+        about.onDownload = { [weak self] in self?.setup.show() }
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
@@ -22,12 +51,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         HotKeys.onPress = { [weak self] mode in self?.runOnSelection(mode) }
         HotKeys.register()
 
-        if GoogleAuth.shared.isConfigured, !GoogleAuth.shared.isSignedIn { signIn() }
+        // First run, one thing at a time: sign-in first, then (if no model is installed) the setup window.
+        if GoogleAuth.shared.isConfigured, !GoogleAuth.shared.isSignedIn {
+            GoogleAuth.shared.signIn { [weak self] error in
+                self?.lastError = error?.localizedDescription
+                self?.showSetupIfNoModel()
+            }
+        } else {
+            showSetupIfNoModel()
+        }
+    }
 
-        // First run: no model yet, so offer to download one (nothing is fetched until the user clicks Download).
+    /// Nothing is fetched until the user clicks Download in the window.
+    private func showSetupIfNoModel() {
         if let catalog = try? Store.loadCatalog(), !catalog.contains(where: Store.isInstalled) {
             setup.show()
         }
+    }
+
+    /// Munshi opened again while running (Applications, `open`): show the "Munshi" window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        about.show()
+        return false
     }
 
     func applicationWillTerminate(_ note: Notification) { Engine.shared.stop() }
@@ -110,6 +155,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do { try Store.setPick(id); lastError = nil } catch { lastError = error.localizedDescription }
     }
     @objc private func showSetup() { setup.show() }
+    @objc private func openAccessibilitySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
 
     private func runAfterMenuCloses(_ mode: Mode) {
         // Give focus time to return to the app the user was typing in.
@@ -134,9 +184,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(action("Fix selected text", #selector(fixSelection), key: "f", mods: mods))
         menu.addItem(action("Polish selected text", #selector(polishSelection), key: "p", mods: mods))
         menu.addItem(info("Or right-click a selection → Services"))
-        menu.addItem(info(Selection.isTrusted(prompt: false)
-            ? "Shortcuts: allowed"
-            : "Shortcuts: not allowed by macOS (Accessibility)"))
+        if Selection.isTrusted(prompt: false) {
+            menu.addItem(info("Shortcuts: allowed"))
+        } else {
+            menu.addItem(info("Shortcuts: not allowed by macOS (Accessibility)"))
+            menu.addItem(action("Open Accessibility Settings…", #selector(openAccessibilitySettings)))
+        }
         menu.addItem(.separator())
 
         do {
@@ -180,4 +233,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.target = self
         return item
     }
+}
+
+/// The window shown when Munshi is opened again while it is running.
+final class AboutWindowController: NSObject, NSWindowDelegate {
+    private var window: NSWindow?
+    private let modelLine = NSTextField(labelWithString: "")
+    private let shortcutLine = NSTextField(labelWithString: "")
+    var onDownload: (() -> Void)?
+
+    func show() {
+        if window == nil { build() }
+        refresh()
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    func refresh() {
+        guard window != nil else { return }
+        let name = (try? Store.loadCatalog()).flatMap { Store.modelInUse(in: $0, ram: Store.ramGB)?.name }
+        modelLine.stringValue = "Model in use: \(name ?? "none installed")"
+        shortcutLine.stringValue = Selection.isTrusted(prompt: false)
+            ? "Shortcuts: allowed"
+            : "Shortcuts: not allowed by macOS (Accessibility)"
+    }
+
+    private func build() {
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 220),
+                         styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        w.title = "Munshi"
+        w.isReleasedWhenClosed = false
+        w.delegate = self
+        w.center()
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 10
+        stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
+        let hint = NSTextField(wrappingLabelWithString:
+            "Munshi lives in the menu bar. If the menu bar is full, its mark may be hidden by the notch.")
+        hint.preferredMaxLayoutWidth = 400
+        let download = NSButton(title: "Download models…", target: self, action: #selector(download))
+        let quit = NSButton(title: "Quit Munshi", target: self, action: #selector(quit))
+        let row = NSStackView(views: [download, quit])
+        row.spacing = 8
+        for v in [modelLine, shortcutLine, hint, row] as [NSView] { stack.addArrangedSubview(v) }
+        w.contentView = stack
+        w.setContentSize(stack.fittingSize)
+        window = w
+    }
+
+    @objc private func download() { onDownload?() }
+    @objc private func quit() { NSApp.terminate(nil) }
+    func windowWillClose(_ notification: Notification) { window = nil }
 }

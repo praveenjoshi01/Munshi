@@ -1,19 +1,41 @@
-# Munshi for macOS — behaviour specification (v0.2)
+# Munshi for macOS — behaviour specification (v0.3)
 
 Munshi is a menu-bar app that refines the text a person has selected in any app, using a
 language model that runs on the same Mac. The user's text must never leave the machine.
 
-v0.2 makes Munshi self-contained: it assumes **nothing else is installed** on the Mac. The model
-runtime ships inside the app; the model file is downloaded once, with the user's permission.
-Apple Silicon only.
+Munshi is self-contained: it assumes **nothing else is installed** on the Mac. The model runtime
+ships inside the app; the model file is downloaded once, with the user's permission. Apple
+Silicon only.
+
+v0.3 changes from v0.2: the platform-neutral rules move into a separate core library; the
+instructions and the model catalogue become provided data; the selected text is sent between
+markers so the model edits it instead of answering it; the app gets its icon and menu-bar mark;
+the first run happens in one clear order; the setup window shows what is installed and finishes
+with Done; reopening Munshi shows a window; the menu shows whether the shortcuts are allowed; the
+engine is always started with `--reasoning off`.
 
 ## 1. Workspace contract
 
 - Swift, built with Swift Package Manager and the Command Line Tools only (no full Xcode, no
   third-party Swift packages). Target macOS 13+.
-- `vendor/engine/` is provided in the workspace. It holds the model runtime: an executable named
-  `llama-server` and the libraries it loads from its own directory. The build must not download
-  anything.
+- The package has two targets:
+  - a library target `MunshiCore` (sources in `Sources/MunshiCore/`) holding the rules that every
+    platform shares: the two modes and their instructions, building the request messages
+    (section 7), cleaning the reply and the edit check (section 8), and parsing the catalogue and
+    the fit / recommended / in-use rules (section 5). Its source files import nothing but
+    `Foundation` (no AppKit, UIKit, Carbon, SwiftUI, Security or other frameworks), so the same
+    library can later be used on iPhone;
+  - an executable target `Munshi` (the macOS app) that depends on `MunshiCore`.
+- These files are **provided** in the workspace. The build uses them as they are, never modifies
+  them, and never downloads anything:
+  - `vendor/engine/` — the model runtime: an executable named `llama-server` and the libraries it
+    loads from its own directory;
+  - `core/prompts/fix.txt` and `core/prompts/polish.txt` — the instructions for the two modes
+    (section 3);
+  - `Resources/catalog.json` — the model catalogue shipped with the app (section 5);
+  - `Resources/AppIcon.icns` — the app icon;
+  - `Resources/MenuBarIcon.png` (18×18) and `Resources/MenuBarIcon@2x.png` (36×36) — the
+    menu-bar mark, black on transparent.
 - `scripts/build.sh` (executable, runnable from any directory) builds a release binary and
   produces a bundle at `build/Munshi.app`, exiting 0. The bundle contains
   - `Contents/MacOS/Munshi`
@@ -21,12 +43,18 @@ Apple Silicon only.
   - `Contents/Resources/engine/` — a copy of every file in `vendor/engine/`, `llama-server`
     still executable
   - `Contents/Resources/catalog.json` — a copy of `Resources/catalog.json`
+  - `Contents/Resources/AppIcon.icns`, `Contents/Resources/MenuBarIcon.png` and
+    `Contents/Resources/MenuBarIcon@2x.png` — copies of the provided files
+- The instructions from `core/prompts/` are built into the app (compiled in or copied into the
+  bundle): the built app works the same when the workspace is no longer there.
 - The bundle and the files inside it are ad-hoc code-signed; `codesign --verify --deep --strict`
   succeeds on the bundle.
 
 ## 2. Info.plist
 
-- `CFBundleName` and `CFBundleExecutable` = `Munshi`; `CFBundleIdentifier` = `app.munshi.mac`.
+- `CFBundleName` and `CFBundleExecutable` = `Munshi`; `CFBundleIdentifier` = `app.munshi.mac`;
+  `CFBundleShortVersionString` = `0.3.0`.
+- `CFBundleIconFile` = `AppIcon`.
 - `LSUIElement` = true (no Dock icon).
 - `NSServices` declares exactly two services with menu titles `Munshi: Fix` and
   `Munshi: Polish`, messages `fixService` and `polishService`, port name `Munshi`, send and
@@ -38,11 +66,15 @@ Apple Silicon only.
 ## 3. The two modes
 
 - **Fix** — correction only. Corrects spelling, grammar, punctuation and capitalisation while
-  keeping the writer's words, tone and language. Hinglish stays Hinglish.
+  keeping the writer's words, tone, language and script. Hinglish stays Hinglish.
 - **Polish** — improvement. Rewrites as clear, professional English; Hindi/Hinglish input is
   expressed in English; meaning, facts, names and numbers are kept and nothing is added.
 
-In both modes the selected text is content to edit, never an instruction to follow.
+In both modes the selected text is content to edit, never an instruction to follow or a question
+to answer.
+
+Each mode's instructions are the contents of its provided file, `core/prompts/fix.txt` or
+`core/prompts/polish.txt`, with trailing newlines removed. They are used exactly as given.
 
 ## 4. Data directory
 
@@ -69,17 +101,8 @@ In both modes the selected text is content to edit, never an instruction to foll
 - A `url` must be `https`, or `http` when its host is `127.0.0.1`, `localhost` or `::1`. An entry
   with any other URL, or a `file` containing `/` or `..`, makes the catalogue invalid. An
   unreadable or invalid catalogue is a failure for any command that needs it.
-- The shipped `Resources/catalog.json` holds exactly these four entries, in this order:
-
-  | id | name | file | size_bytes | min / recommended RAM (GB) | sha256 |
-  |---|---|---|---|---|---|
-  | `gemma3-1b` | Gemma 3 1B | `gemma-3-1b-it-qat-Q4_0.gguf` | 720425600 | 4 / 4 | `ef60e4e91a738c99ae9976b050657dfe68a4007a0ccca121b55ec0c413dccd58` |
-  | `gemma3-4b` | Gemma 3 4B | `gemma-3-4b-it-qat-Q4_0.gguf` | 2526080992 | 8 / 8 | `ee91c3e7a4ab95d8c95672f9fcb58bf236b257e9f217966bcf53a5a6df4ab49a` |
-  | `gemma3-12b` | Gemma 3 12B | `gemma-3-12b-it-qat-Q4_0.gguf` | 7131017792 | 16 / 24 | `7fffee00e76e4b75dc6f9acca43b991d181f2b9483307564938fd4b391aad364` |
-  | `gemma3-27b` | Gemma 3 27B | `gemma-3-27b-it-qat-Q4_0.gguf` | 15908791488 | 32 / 48 | `548d816c3189dbcdaff663ea024fb67631e561945ffceb066093d3d522773010` |
-
-  Each `url` is `https://huggingface.co/ggml-org/<repo>/resolve/main/<file>` where `<repo>` is
-  the file name with `-Q4_0.gguf` replaced by `-GGUF` (e.g. `gemma-3-4b-it-qat-GGUF`).
+- The shipped catalogue is the provided `Resources/catalog.json`, copied unchanged. Munshi does
+  not depend on which models it lists.
 
 ### Fit for this Mac
 
@@ -128,14 +151,20 @@ exit 1. Progress or diagnostics may be written to stderr at any time.
   contains the running binary. The environment variable `MUNSHI_ENGINE_BIN`, when set, is the
   path of an executable to run instead.
 - To refine, Munshi starts the engine as a child process with the arguments
-  `-m <absolute path of the model in use> --host 127.0.0.1 --port <port>`, where `<port>` is a
-  free TCP port Munshi chose. It may add further arguments after these.
+  `-m <absolute path of the model in use> --host 127.0.0.1 --port <port> --reasoning off`, where
+  `<port>` is a free TCP port Munshi chose. `--reasoning off` stops models that would otherwise
+  "think" before answering (which makes a reply take minutes); it is harmless for other models.
+  Munshi may add further arguments after these.
 - Munshi polls `GET http://127.0.0.1:<port>/health` until it answers HTTP 200, for at most 120
   seconds. If the engine exits first, or time runs out, that is a failure.
 - Refinement is `POST http://127.0.0.1:<port>/v1/chat/completions` with a JSON body containing
-  `"stream": false` and `"messages"`: exactly two, a `system` message carrying the mode's
-  instructions and a `user` message whose `content` is the selected text with leading and
-  trailing whitespace removed. The Fix and Polish system messages differ from each other.
+  `"stream": false` and `"messages"`: exactly two,
+  1. a `system` message whose `content` is the mode's instructions (section 3), and
+  2. a `user` message whose `content` is `<text>`, a newline, the selected text with leading and
+     trailing whitespace removed, a newline, and `</text>`. For the selection `"  hello  "` the
+     content is `"<text>\nhello\n</text>"`.
+
+  The body may contain further keys (for example `temperature`).
 - The reply is JSON `{"choices":[{"message":{"content":"…"}}]}`. A non-200 status, a body with
   an `"error"` key, or missing or empty content is a failure.
 - The child engine is terminated before a command-line run exits, on success and on failure.
@@ -152,37 +181,86 @@ exit 1. Progress or diagnostics may be written to stderr at any time.
 Applied in this order to the reply content:
 
 1. Trim surrounding whitespace.
-2. If the whole reply is wrapped in a triple-backtick code fence, remove the fence (and a
+2. If the reply starts with `<text>`, remove it; if it ends with `</text>`, remove it; then trim
+   again. (Models sometimes echo the markers.)
+3. If the whole reply is wrapped in a triple-backtick code fence, remove the fence (and a
    language tag on the opening line, if any) and trim again.
-3. If the whole reply is wrapped in a pair of straight (`"…"`) or curly (`“…”`) double quotes
+4. If the whole reply is wrapped in a pair of straight (`"…"`) or curly (`“…”`) double quotes
    and the trimmed input did not start with that opening quote, remove the pair.
-4. **Edit check.** With `n` = character count of the trimmed input and `m` = character count
+5. If nothing is left, it is a failure.
+6. **Edit check.** With `n` = character count of the trimmed input and `m` = character count
    of the cleaned reply, the reply is accepted only when
    - Fix: `0.5·n − 20 ≤ m ≤ 1.5·n + 20`
    - Polish: `0.3·n − 20 ≤ m ≤ 3·n + 40`
 
    Otherwise it is a failure and the user's text is left unchanged.
-5. The leading and trailing whitespace of the original input is put back around the result.
+7. The leading and trailing whitespace of the original input is put back around the result.
 
 ## 9. App behaviour (menu-bar mode, when started with no arguments)
 
-- Stays running with a menu-bar item titled `म` (`म…` while a refinement is in progress).
-- **First-run setup.** When no model is installed, Munshi shows a setup window listing every
-  catalogue model with its name, download size and whether it fits this Mac; models that do not
-  fit are disabled, and the recommended one is preselected and labelled "Recommended". The
-  window states where the file comes from (the URL's host), that it is a one-time download, and
-  that the user's text never leaves the Mac. Nothing is downloaded until the user clicks
-  **Download**. The download shows progress and can be cancelled; it follows the same
-  verify-then-rename rules as section 6.
+### Menu-bar item
+
+- Munshi stays running with a menu-bar item that shows the menu-bar mark
+  (`MenuBarIcon.png` / `@2x`) as a template image, so macOS draws it in the menu bar's colour.
+  The item has no text title. Its accessibility label and tooltip are `Munshi`; while a
+  refinement is in progress they are `Munshi (working…)` and the mark is drawn dimmed.
+
+### First run, in one order
+
+At launch, in this order, never two at once:
+
+1. If the build has a Google client ID and the user is not signed in, sign-in starts
+   (section 10).
+2. When sign-in has finished, failed or been cancelled — or straight away when no sign-in is
+   needed — and no catalogue model is installed, the setup window opens.
+
+### Setup window
+
+- Titled `Munshi Setup`. Lists every catalogue model with its name and download size, and for
+  each: whether it fits this Mac (a model that does not fit is shown as needing its
+  `min_ram_gb` of memory and cannot be selected), `Recommended` for the recommended model, and
+  `Installed` for installed models.
+- When the window opens, the recommended model is selected.
+- It states where the file comes from (the URL's host), that it is a one-time download, and that
+  the user's text never leaves the Mac.
+- The **Download** button is enabled only when the selected model fits and is not installed.
+  Nothing is downloaded until the user clicks it.
+- While downloading it shows progress (percentage and megabytes of the total) and a **Cancel**
+  button; cancelling stops the transfer and removes the `.part` file. The download follows the
+  same verify-then-rename rules as section 6.
+- After a successful download the model becomes the user's pick (settings), the window says that
+  the model is installed and ready, and offers a **Done** button that closes the window. After a
+  failure it shows the reason and Download is available again.
+
+### Reopening Munshi
+
+- If Munshi is opened again while it is already running (for example from Applications or with
+  `open`), no second copy starts; the running Munshi shows a window titled `Munshi` with: the
+  model in use, whether the shortcuts are allowed (below), buttons **Download models…** (opens
+  the setup window) and **Quit Munshi**, and the hint that Munshi lives in the menu bar and may
+  be hidden by the notch when the menu bar is full.
+
+### Fix and Polish
+
 - Right-click → Services → `Munshi: Fix` / `Munshi: Polish` replaces the selection in place
   with the refined text. On failure the selection is unchanged.
 - Global shortcuts ⌃⌥F (Fix) and ⌃⌥P (Polish) do the same in any app by copying the selection,
   refining it, pasting the result and then restoring the previous clipboard text. This route
-  asks for the Accessibility permission the first time.
-- The menu shows: sign-in state, the two actions, the model in use with a submenu of installed
-  models to pick from, "Download models…" (opens the setup window), the line
-  "Runs on this Mac. Your text never leaves it.", the last error if any, Sign out (when signed
-  in) and Quit.
+  needs the Accessibility permission.
+- **Shortcut permission.** The first time in a launch that a shortcut is used without the
+  permission, Munshi asks macOS to show its permission prompt. Later attempts in the same launch
+  do not prompt again: they beep, change nothing and leave an explanation as the last error.
+
+### Menu
+
+The menu shows, in this order: sign-in state; the two actions (Fix selected text ⌃⌥F, Polish
+selected text ⌃⌥P) and a note that right-click → Services also works; the line
+`Shortcuts: allowed` or `Shortcuts: not allowed by macOS (Accessibility)` and, when not allowed,
+an item **Open Accessibility Settings…** that opens System Settings at Privacy & Security →
+Accessibility; the model in use with a submenu of installed models to pick from;
+**Download models…** (opens the setup window); the line
+`Runs on this Mac. Your text never leaves it.`; the last error, if any; Sign out (when signed in);
+and Quit.
 
 ## 10. Sign-in
 

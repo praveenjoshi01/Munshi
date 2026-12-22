@@ -4,7 +4,7 @@ child is started, no model is needed, no health wait; the same POST /v1/chat/com
 Any other host is a failure and no request of any kind is made."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from munshi import fail, workspace_arg, binary_path, Home, run, failure_problem, FakeEngine, engine_server, chats, entry, write_catalog
+from munshi import fail, workspace_arg, binary_path, Home, run, failure_problem, FakeEngine, engine_server, chats, entry, write_catalog, messages_problem
 
 ws = workspace_arg()
 binary_path(ws)
@@ -24,10 +24,9 @@ with engine_server(REPLY, hosts=("127.0.0.1", "::1")) as srv:
             fail("with MUNSHI_ENGINE on host %s Munshi did not send one POST /v1/chat/completions there" % host.strip("[]"))
         if any(r["path"] == "/health" for r in new):
             fail("with MUNSHI_ENGINE set Munshi still waited on /health instead of skipping the health wait")
-        body = chats(new)[0]
-        msgs = body.get("messages") if isinstance(body, dict) else None
-        if body.get("stream") is not False or not isinstance(msgs, list) or len(msgs) != 2:
-            fail("the chat request sent to MUNSHI_ENGINE is not the same stream:false, two-message request")
+        problem = messages_problem(chats(new)[0], ws, "polish", TEXT)
+        if problem:
+            fail("the chat request sent to MUNSHI_ENGINE %s" % problem)
         if code != 0 or out != REPLY + "\n":
             fail("with MUNSHI_ENGINE on host %s and no model installed the refinement did not succeed" % host.strip("[]"))
 

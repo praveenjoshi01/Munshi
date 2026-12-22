@@ -108,6 +108,26 @@ func render(_ px: Int) -> Data {
 try! render(1024).write(to: URL(fileURLWithPath: "design/logo/munshi-icon-1024.png"))
 try! render(512).write(to: URL(fileURLWithPath: "design/logo/munshi-icon-512.png"))
 
+// Menu-bar icon: the letter alone in black on transparent, used by the app as a template image
+// (macOS recolours it for light and dark menu bars). 18 pt tall, plus @2x.
+func renderMenuBar(_ px: Int) -> Data {
+    let cs = CGColorSpace(name: CGColorSpace.sRGB)!
+    let ctx = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: cs,
+                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    // Glyph strokes span about x 267…757 and y 327…773 including round caps; fit that box with a small margin.
+    let box = CGRect(x: 255, y: 315, width: 514, height: 470)
+    let s = CGFloat(px) / max(box.width, box.height)
+    ctx.translateBy(x: 0, y: CGFloat(px)); ctx.scaleBy(x: s, y: -s)
+    ctx.translateBy(x: -box.minX + (max(box.width, box.height) - box.width) / 2,
+                    y: -box.minY + (max(box.width, box.height) - box.height) / 2)
+    ctx.setLineWidth(weight * 1.15); ctx.setLineCap(.round); ctx.setLineJoin(.round)
+    ctx.setStrokeColor(CGColor(gray: 0, alpha: 1))
+    for st in strokes { let p = CGMutablePath(); st.build(p); ctx.addPath(p); ctx.strokePath() }
+    return NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .png, properties: [:])!
+}
+try! renderMenuBar(18).write(to: URL(fileURLWithPath: "Resources/MenuBarIcon.png"))
+try! renderMenuBar(36).write(to: URL(fileURLWithPath: "Resources/MenuBarIcon@2x.png"))
+
 // App icon: iconset → icns.
 let set = "build/AppIcon.iconset"
 try? FileManager.default.removeItem(atPath: set)
@@ -121,4 +141,4 @@ task.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
 task.arguments = ["-c", "icns", set, "-o", "Resources/AppIcon.icns"]
 try! task.run(); task.waitUntilExit()
 precondition(task.terminationStatus == 0, "iconutil failed")
-print("Wrote design/logo/munshi-icon.svg, PNGs and Resources/AppIcon.icns")
+print("Wrote design/logo/*, Resources/AppIcon.icns and Resources/MenuBarIcon(@2x).png")

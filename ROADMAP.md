@@ -30,21 +30,19 @@ and the plain-code verifier must pass (see the README).
 - Shared core split out for the other platforms (`core/`, `Sources/MunshiCore`).
 - Getting-started page for building from GitHub (`docs/index.html`).
 
-## Next
+### v0.3: quality and first run (macOS), done
+- **Edit, never answer.** The `<text>` request format is in the spec and checks; `core/eval/sentences.json`
+  with `scripts/eval_models.py` measures each model (25 cases, Fix and Polish).
+- **Models on evidence.** Bake-off of Gemma 3 1B/4B/12B, Qwen 3.5 4B/9B and Gemma 4 E4B/12B, 3 runs each.
+  Shipped: **Gemma 4 E4B** (4.6 GB, about 98% correct, 0.4 s) as the default, and **Gemma 4 12B**
+  (7.2 GB, no mistakes, 0.9 s) recommended on Macs with 24 GB or more. Both Apache 2.0.
+  The engine runs with reasoning off (thinking models otherwise take minutes per request).
+- **First run.** Setup window with sizes, installed marks, progress and Done; one order for sign-in,
+  model and shortcut permission; reopening from Applications shows a window; menu-bar icon from the logo.
+- **Pipeline back in line.** Spec v0.3 covers everything above; 20 checks re-frozen, every feature
+  switched off is caught; the independent build passes.
 
-### v0.3: quality and first run (macOS)
-1. **Edit, never answer.** Write the `<text>` request format into the spec and update the frozen
-   check; turn `core/eval/sentences.json` into measured pass rates per model; close the remaining
-   miss ("Summarise this in two lines." still answered by the 4B model).
-2. **Models on evidence.** Drop the 1B model. Quality and speed bake-off of Gemma 3 4B and 12B
-   against Apache-licensed alternatives; measure the memory thresholds instead of estimating them;
-   reconsider recommending the 27B (15.9 GB) on large Macs.
-3. **First run.** Setup window: Done button, installed models marked, recommended model
-   preselected, progress. One clear order for sign-in, model download and the shortcut permission.
-   Reopening Munshi from Applications shows a window, so the notch can't hide it. Menu-bar icon
-   from the new logo.
-4. **Pipeline back in line.** Spec v0.3 covers everything listed under "Since v0.2"; checks re-frozen;
-   independent build passes.
+## Next
 
 ### v0.4: Fix and Polish next to the selection (macOS)
 - A small floating Fix/Polish bar appears when text is selected in any app (the Grammarly/PopClip

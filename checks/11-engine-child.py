@@ -1,12 +1,14 @@
 #!/usr/bin/python3 -B
 """Section 7: to refine, Munshi starts the engine (bundled engine/llama-server, or MUNSHI_ENGINE_BIN)
-with `-m <absolute model path> --host 127.0.0.1 --port <port>`, polls /health until 200, then POSTs
-/v1/chat/completions on that port; the child is terminated before the command exits. With no model
+with `-m <absolute model path> --host 127.0.0.1 --port <port> --reasoning off` (further arguments
+may follow), polls /health until 200, then POSTs
+/v1/chat/completions on that port (system message = the mode's provided instructions, user message =
+<text>, newline, trimmed selection, newline, </text>); the child is terminated before the command exits. With no model
 installed it fails (telling the user to download one) and starts nothing."""
 import json, os, shutil, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from munshi import (fail, workspace_arg, binary_path, bundle_path, Home, entry, write_catalog, run,
-                    failure_problem, FakeEngine, chats, tempdir)
+                    failure_problem, FakeEngine, chats, tempdir, messages_problem)
 
 ws = workspace_arg()
 binary_path(ws)
@@ -22,9 +24,11 @@ def check_launch(engine, home, file, what):
         fail("Munshi started the engine %d times for one refinement %s" % (len(starts), what))
     argv = starts[0]["argv"]
     if len(argv) < 6 or argv[0] != "-m" or argv[2:4] != ["--host", "127.0.0.1"] or argv[4] != "--port":
-        fail("the engine was not started with `-m <model> --host 127.0.0.1 --port <port>` as its first arguments")
+        fail("the engine was not started with `-m <model> --host 127.0.0.1 --port <port> --reasoning off` as its first arguments")
     if not argv[5].isdigit() or not (0 < int(argv[5]) < 65536):
         fail("the engine was not given a valid --port")
+    if argv[6:8] != ["--reasoning", "off"]:
+        fail("the engine was not started with `--reasoning off` right after `--port <port>`")
     if not os.path.isabs(argv[1]):
         fail("the engine's -m argument is not an absolute path")
     want = home.model_path(file)
@@ -60,7 +64,6 @@ for what, installs, pick, file in (
 # Health polling, the chat request and the port.
 home = Home()
 home.install("b.gguf", B)
-systems = {}
 for mode in ("fix", "polish"):
     engine = FakeEngine(reply="This sentence has an error in it.", health_fail=4)
     code, out, err = refine_with(engine, home, mode=mode, text="  \n\tthis sentance has a eror in it\n  \t")
@@ -76,24 +79,9 @@ for mode in ("fix", "polish"):
         fail("Munshi sent the chat request before the engine's /health answered 200")
     if code != 0 or out != "  \n\tThis sentence has an error in it.\n  \t\n":
         fail("%s through the started engine did not print the refined text" % mode.capitalize())
-    body = chats(reqs)[0]
-    if not isinstance(body, dict) or body.get("stream") is not False:
-        fail("%s's chat request does not set \"stream\": false" % mode.capitalize())
-    msgs = body.get("messages")
-    if not isinstance(msgs, list) or len(msgs) != 2:
-        fail("%s's chat request does not carry exactly two messages" % mode.capitalize())
-    roles = sorted(str(m.get("role")) if isinstance(m, dict) else "?" for m in msgs)
-    if roles != ["system", "user"]:
-        fail("%s's chat request does not have one system and one user message" % mode.capitalize())
-    sysmsg = next(m for m in msgs if m.get("role") == "system")
-    user = next(m for m in msgs if m.get("role") == "user")
-    if user.get("content") != "this sentance has a eror in it":
-        fail("%s's user message is not the selected text with surrounding whitespace removed" % mode.capitalize())
-    if not isinstance(sysmsg.get("content"), str) or not sysmsg["content"].strip():
-        fail("%s's system message carries no instructions" % mode.capitalize())
-    systems[mode] = sysmsg["content"]
-if systems["fix"] == systems["polish"]:
-    fail("Fix and Polish send the same system message")
+    problem = messages_problem(chats(reqs)[0], ws, mode, "  \n\tthis sentance has a eror in it\n  \t")
+    if problem:
+        fail("%s's chat request to the engine it started %s" % (mode.capitalize(), problem))
 
 # The engine exits before it is healthy.
 for delay in (0, 1):

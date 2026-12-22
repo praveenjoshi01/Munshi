@@ -4,7 +4,12 @@ import PackageDescription
 let package = Package(
     name: "Munshi",
     platforms: [.macOS(.v13)],
+    products: [
+        .library(name: "MunshiCore", targets: ["MunshiCore"]),
+        .executable(name: "Munshi", targets: ["Munshi"]),
+    ],
     targets: [
-        .executableTarget(name: "Munshi", path: "Sources/Munshi")
+        .target(name: "MunshiCore", path: "Sources/MunshiCore"),
+        .executableTarget(name: "Munshi", dependencies: ["MunshiCore"], path: "Sources/Munshi"),
     ]
 )

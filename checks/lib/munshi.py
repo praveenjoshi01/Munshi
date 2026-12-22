@@ -1,4 +1,4 @@
-"""Shared helpers for the Munshi v0.2 black-box checks (stdlib only).
+"""Shared helpers for the Munshi v0.3 black-box checks (stdlib only).
 
 - Server: a loopback HTTP server with configurable routes that records every request
   (used as an already-running engine for MUNSHI_ENGINE and as a model download server).
@@ -548,6 +548,42 @@ def refine(ws, mode, text, reply, hosts=("127.0.0.1",)):
         code, out, err = run(ws, ["--" + mode, text], home, engine_url=srv.url(),
                              engine_bin=os.path.join(LIB, "no-such-engine"))
     return code, out, err, srv
+
+
+def instructions(ws, mode):
+    """Section 3: a mode's instructions are core/prompts/<mode>.txt with trailing newlines removed."""
+    path = os.path.join(ws, "core", "prompts", mode + ".txt")
+    try:
+        with open(path, "rb") as f:
+            return f.read().decode("utf-8").rstrip("\n")
+    except FileNotFoundError:
+        fail("the provided core/prompts/%s.txt does not exist" % mode)
+    except UnicodeDecodeError:
+        fail("core/prompts/%s.txt is not UTF-8 text" % mode)
+
+
+def user_message(text):
+    """Section 7: the user message for the selected `text`."""
+    return "<text>\n" + text.strip(" \t\n\r\x0b\x0c") + "\n</text>"
+
+
+def messages_problem(body, ws, mode, text, expect_system=None):
+    """None if `body` is a stream:false request with exactly the system and user messages of section 7."""
+    if not isinstance(body, dict):
+        return "is not a JSON object"
+    if body.get("stream") is not False:
+        return "does not set \"stream\": false"
+    msgs = body.get("messages")
+    if not isinstance(msgs, list) or len(msgs) != 2 or not all(isinstance(m, dict) for m in msgs):
+        return "does not carry exactly two messages"
+    if msgs[0].get("role") != "system" or msgs[1].get("role") != "user":
+        return "does not carry a system message followed by a user message"
+    want = expect_system if expect_system is not None else instructions(ws, mode)
+    if msgs[0].get("content") != want:
+        return "has a system message that is not core/prompts/%s.txt (trailing newlines removed)" % mode
+    if msgs[1].get("content") != user_message(text):
+        return "has a user message that is not <text>, newline, the trimmed selection, newline, </text>"
+    return None
 
 
 def expected_recommended(entries, ram):

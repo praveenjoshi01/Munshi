@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -B
-"""Section 8 step 4: the edit check. Fix accepts 0.5n-20 <= m <= 1.5n+20, Polish accepts
+"""Section 8 step 6: the edit check. Fix accepts 0.5n-20 <= m <= 1.5n+20, Polish accepts
 0.3n-20 <= m <= 3n+40 (n = trimmed input length, m = cleaned reply length); otherwise failure."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
@@ -69,4 +69,10 @@ expect("fix", inp100, " " * 50 + text_of(170) + "\n" * 50, True,
        "a reply whose length is within limits once surrounding whitespace is trimmed")
 expect("polish", inp100, "```text\n\"" + text_of(340) + "\"\n```", True,
        "a fenced and quoted reply whose length is within limits once cleaned")
+expect("fix", inp100, "<text>\n" + text_of(170) + "\n</text>", True,
+       "a reply in echoed <text> markers whose length is within limits once the markers are removed")
+expect("polish", inp100, "<text>\n```\n\"" + text_of(340) + "\"\n```\n</text>", True,
+       "a reply in markers, a fence and quotes whose length is within limits once cleaned")
+expect("fix", inp100, "<text>\n" + text_of(171) + "\n</text>", False,
+       "a reply in echoed <text> markers that is longer than 1.5n+20 characters once cleaned")
 sys.exit(0)

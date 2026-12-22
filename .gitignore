@@ -13,4 +13,8 @@ models/
 
 # Snapshots and OS files
 workspace-author-v0.1/
+workspace-author-v0.2/
 .DS_Store
+
+# Local evaluation output
+eval-results/

@@ -123,7 +123,7 @@
     <tr><th>You need</th><th></th></tr>
     <tr><td>A Mac with Apple silicon</td><td>M1 or later (Apple menu → About This Mac shows “Chip: Apple M…”). Intel Macs are not supported.</td></tr>
     <tr><td>macOS 13 Ventura or later</td><td></td></tr>
-    <tr><td>Free disk space</td><td>About 1 GB for the build, plus 2.5 GB for the recommended starter model.</td></tr>
+    <tr><td>Free disk space</td><td>About 1 GB for the build, plus 4.6 GB for the starter model (7.2 GB for the larger one).</td></tr>
   </table>
 
   <ol class="steps">
@@ -152,7 +152,7 @@ cd Munshi</code></pre>
     <li>
       <h3>Choose a model</h3>
       <p>The <b>Munshi Setup</b> window lists the models that fit your Mac's memory. Nothing downloads until you click <b>Download</b>.</p>
-      <div class="note"><b>Start with Gemma 3 4B</b> (2.5 GB): quick, and good enough to try. Larger models are better at grammar but slower and bigger. Avoid the 1B model; it is too weak for real use. When the window says the model is installed and ready, close it.</div>
+      <div class="note"><b>Gemma 4 E4B</b> (4.6 GB) is recommended on Macs with 8 or 16 GB of memory: fast and accurate. On Macs with 24 GB or more Munshi recommends <b>Gemma 4 12B</b> (7.2 GB), which made no mistakes in our tests but takes about a second per request. When the window says the model is installed and ready, click <b>Done</b>.</div>
     </li>
     <li>
       <h3>Find <b>म</b> in the menu bar</h3>
@@ -223,7 +223,7 @@ tccutil reset Accessibility app.munshi.mac      <span class="c"># shortcut permi
   <ul>
     <li><b>No account needed</b> when you build it yourself: sign-in is switched off in builds from source.</li>
     <li><b>What goes over the internet:</b> the runtime and model downloads, once. Your text never does; the model runs on <code>127.0.0.1</code> on your Mac.</li>
-    <li><b>Models</b> come from Hugging Face under their own terms (Gemma models: the Gemma Terms of Use), and are checked against a fixed size and SHA-256 before use.</li>
+    <li><b>Models</b> come from Hugging Face under their own licences (Gemma 4: Apache 2.0), and are checked against a fixed size and SHA-256 before use.</li>
     <li><b>Coming next:</b> a signed one-click download, a floating Fix/Polish button next to selected text, and then Windows, iPhone and Android. See the <a href="https://github.com/praveenjoshi01/Munshi/blob/main/ROADMAP.md">roadmap</a>.</li>
   </ul>
 </section>

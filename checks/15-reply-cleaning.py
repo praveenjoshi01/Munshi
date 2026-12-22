@@ -1,10 +1,11 @@
 #!/usr/bin/python3 -B
-"""Section 8 steps 1-3 and 5: trim, strip a wrapping code fence (and language tag), strip wrapping
-straight/curly quotes unless the input started with that quote, in that order; then restore the
+"""Section 8 steps 1-5 and 7: trim, remove an echoed leading <text> / trailing </text> marker and trim
+again, strip a wrapping code fence (and language tag), strip wrapping straight/curly quotes unless
+the input started with that quote, in that order; nothing left is a failure; then restore the
 input's surrounding whitespace."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from munshi import fail, workspace_arg, binary_path, refine, chats
+from munshi import fail, workspace_arg, binary_path, refine, chats, failure_problem
 
 ws = workspace_arg()
 binary_path(ws)
@@ -40,7 +41,38 @@ cases = [
      "the input's leading whitespace was not put back (or the reply's own whitespace was kept)"),
     ("fix", "helo world   ", "Hello world.", "Hello world.   ",
      "the input's trailing whitespace was not put back around the result"),
+    ("fix", "helo world", "<text>\nHello world.\n</text>", "Hello world.",
+     "an echoed <text> ... </text> pair of markers around the reply was not removed"),
+    ("polish", "helo world", "  \n<text>Hello world.</text>\n ", "Hello world.",
+     "echoed markers were not removed after trimming the reply"),
+    ("fix", "helo world", "<text>\n  Hello world.", "Hello world.",
+     "an echoed leading <text> marker was not removed (and the rest trimmed)"),
+    ("polish", "helo world", "Hello world.  \n</text>", "Hello world.",
+     "an echoed trailing </text> marker was not removed (and the rest trimmed)"),
+    ("fix", "helo world", "<text>\n```\nHello world.\n```\n</text>", "Hello world.",
+     "a code fence inside echoed markers was not removed after the markers (cleaning steps out of order)"),
+    ("polish", "helo world", "<text>\n“Hello world.”\n</text>", "Hello world.",
+     "quotes inside echoed markers were not removed after the markers (cleaning steps out of order)"),
+    ("fix", "helo world", "\"<text>Hello world.</text>\"", "<text>Hello world.</text>",
+     "markers that do not start or end the reply (here inside quotes) were removed, or the quotes were not"),
+    ("fix", "use the <text> tag", "Use the <text> tag.", "Use the <text> tag.",
+     "a <text> marker in the middle of the reply was removed"),
+    ("polish", "helo </text> world", "Hello </text> world.", "Hello </text> world.",
+     "a </text> marker in the middle of the reply was removed"),
 ]
+failures = [
+    ("fix", "helo world", "<text>\n</text>", "a reply that is only the echoed markers"),
+    ("polish", "helo world", "  <text>  \n  </text>  ", "a reply that is only the echoed markers and whitespace"),
+    ("fix", "helo world", "\n \t \n", "a whitespace-only reply"),
+    ("polish", "helo world", "\"\"", "a reply that is only a pair of quotes"),
+    ("fix", "helo world", "<text>\n```\n```\n</text>", "a reply that is only markers around an empty code fence"),
+]
+for mode, text, reply, what in failures:
+    code, out, err, stub = refine(ws, mode, text, reply)
+    problem = failure_problem(code, out, err)
+    if problem:
+        fail("%s of a short text given %s (nothing left after cleaning) %s" % (mode.capitalize(), what, problem))
+
 for mode, text, reply, want, reason in cases:
     code, out, err, stub = refine(ws, mode, text, reply)
     if not chats(stub.requests):

@@ -7,14 +7,20 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib
 from munshi import fail, workspace_arg
 
 ws = workspace_arg()
-SKIP_TOP = {"build", ".build", "checks", "checks-v0.1", "workspace-author", "workspace-author-v0.1", ".git", "config", ".swiftpm", "models"}
+SKIP_TOP = {"build", ".build", ".git", "config", ".swiftpm", "models"}
+
+
+def skipped(name):
+    # Build outputs, the checks (current and archived) and other workspaces are not part of the build.
+    return name in SKIP_TOP or name.startswith("checks") or name.startswith("workspace-")
+
 CLIENT_ID = "1234567890-munshicheckabc.apps.googleusercontent.com"
 
 tmp = tempfile.mkdtemp(prefix="munshi-check-cid-")
 try:
     copy = os.path.join(tmp, "ws")
     shutil.copytree(ws, copy, symlinks=True,
-                    ignore=lambda d, names: [n for n in names if os.path.samefile(d, ws) and n in SKIP_TOP])
+                    ignore=lambda d, names: [n for n in names if os.path.samefile(d, ws) and skipped(n)])
     if os.path.isdir(os.path.join(ws, "config")):
         shutil.copytree(os.path.join(ws, "config"), os.path.join(copy, "config"), symlinks=True)
         try:

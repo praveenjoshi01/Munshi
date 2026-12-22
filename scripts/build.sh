@@ -15,6 +15,8 @@ cp .build/release/Munshi "$APP/Contents/MacOS/Munshi"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/catalog.json "$APP/Contents/Resources/catalog.json"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp Resources/MenuBarIcon.png "$APP/Contents/Resources/MenuBarIcon.png"
+cp Resources/MenuBarIcon@2x.png "$APP/Contents/Resources/MenuBarIcon@2x.png"
 cp -a vendor/engine/. "$APP/Contents/Resources/engine/"
 chmod +x "$APP/Contents/Resources/engine/llama-server"
 

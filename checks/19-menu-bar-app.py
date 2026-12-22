@@ -1,7 +1,8 @@
 #!/usr/bin/python3 -B
-"""Section 9: started with no arguments the app stays running. With no model installed it shows
-the setup window, but downloads nothing and starts no engine before any user action; with a model
-installed it starts no engine until first use. Skipped for builds with a Google client ID."""
+"""Section 9: started with no arguments the app stays running. With no catalogue model installed
+(none, or only a file of the wrong size) it shows the setup window, but downloads nothing and starts
+no engine before any user action; with a model installed it opens no window at launch and starts no
+engine until first use. Skipped for builds with a Google client ID (sign-in would start first)."""
 import json, os, plistlib, signal, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from munshi import fail, workspace_arg, binary_path, Home, entry, write_catalog, build_env, FakeEngine, Server, Response, LIB, fake_user_home
@@ -35,10 +36,13 @@ M = b"model-bytes"
 with Server() as dl:
     dl.routes[("GET", "/m.gguf")] = Response(200, M)
     cat = write_catalog([entry("m", M, min_ram=4, rec_ram=4, url=dl.url() + "/m.gguf")])
-    for installed in (False, True):
+    for state in ("none", "wrong size", "installed"):
+        installed = state == "installed"
         home = Home()
         if installed:
             home.install("m.gguf", M)
+        elif state == "wrong size":
+            home.install("m.gguf", M + b"!")
         engine = FakeEngine(reply="Should not be asked.")
         proc = subprocess.Popen([binary], env=build_env(home, catalog=cat, engine_bin=engine, ram=8),
                                 cwd=fake_user_home(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -50,12 +54,10 @@ with Server() as dl:
                 time.sleep(0.5)
                 if proc.poll() is not None:
                     break
-                if not installed and seen is None:
-                    w = windows(proc.pid)
-                    if has_window(w):
-                        seen = True
+                if not seen:
+                    seen = has_window(windows(proc.pid))
             alive = proc.poll() is None
-            if not installed and alive and not seen:
+            if alive and not seen:
                 seen = has_window(windows(proc.pid))
             code = proc.returncode
         finally:
@@ -68,7 +70,8 @@ with Server() as dl:
                     proc.wait(5)
             started = engine.starts()
             engine.kill_all()
-        state = "with a model installed" if installed else "with no model installed"
+        state = {"none": "with no model installed", "wrong size": "with only a wrong-size model file",
+                 "installed": "with a model installed"}[state]
         if not alive:
             fail("the app started with no arguments %s exited (status %r) instead of staying in the menu bar" % (state, code))
         if dl.requests:
@@ -76,5 +79,7 @@ with Server() as dl:
         if started:
             fail("the app started %s launched the engine before any refinement was asked for" % state)
         if not installed and not seen:
-            fail("the app started with no model installed did not show the first-run setup window")
+            fail("the app started %s did not show the first-run setup window" % state)
+        if installed and seen:
+            fail("the app started with a model installed opened a window at launch")
 sys.exit(0)
