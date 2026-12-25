@@ -1,4 +1,4 @@
-# Munshi for macOS — behaviour specification (v0.3)
+# Munshi for macOS — behaviour specification (v0.4)
 
 Munshi is a menu-bar app that refines the text a person has selected in any app, using a
 language model that runs on the same Mac. The user's text must never leave the machine.
@@ -6,6 +6,11 @@ language model that runs on the same Mac. The user's text must never leave the m
 Munshi is self-contained: it assumes **nothing else is installed** on the Mac. The model runtime
 ships inside the app; the model file is downloaded once, with the user's permission. Apple
 Silicon only.
+
+v0.4 changes from v0.3: a floating Fix/Polish bar appears next to text selected in an editable
+field of another app (section 9, "Selection bar"); the rule that decides whether the bar appears
+lives in the core library and can be asked from the command line; a setting turns the bar off;
+a window helps the user grant the Accessibility permission; the version is 0.4.0.
 
 v0.3 changes from v0.2: the platform-neutral rules move into a separate core library; the
 instructions and the model catalogue become provided data; the selected text is sent between
@@ -21,8 +26,8 @@ engine is always started with `--reasoning off`.
 - The package has two targets:
   - a library target `MunshiCore` (sources in `Sources/MunshiCore/`) holding the rules that every
     platform shares: the two modes and their instructions, building the request messages
-    (section 7), cleaning the reply and the edit check (section 8), and parsing the catalogue and
-    the fit / recommended / in-use rules (section 5). Its source files import nothing but
+    (section 7), cleaning the reply and the edit check (section 8), parsing the catalogue and
+    the fit / recommended / in-use rules (section 5), and the selection-bar decision (section 9). Its source files import nothing but
     `Foundation` (no AppKit, UIKit, Carbon, SwiftUI, Security or other frameworks), so the same
     library can later be used on iPhone;
   - an executable target `Munshi` (the macOS app) that depends on `MunshiCore`.
@@ -53,7 +58,7 @@ engine is always started with `--reasoning off`.
 ## 2. Info.plist
 
 - `CFBundleName` and `CFBundleExecutable` = `Munshi`; `CFBundleIdentifier` = `app.munshi.mac`;
-  `CFBundleShortVersionString` = `0.3.0`.
+  `CFBundleShortVersionString` = `0.4.0`.
 - `CFBundleIconFile` = `AppIcon`.
 - `LSUIElement` = true (no Dock icon).
 - `NSServices` declares exactly two services with menu titles `Munshi: Fix` and
@@ -83,6 +88,8 @@ Each mode's instructions are the contents of its provided file, `core/prompts/fi
 - Model files live in `<home>/models/<file>` where `<file>` is the catalogue entry's `file`.
 - `<home>/settings.json` is a JSON object. Its `"model"` key holds the id of the model the user
   picked. A missing or unreadable file means no pick.
+- Its `"selection_bar"` key is a boolean: whether the selection bar is on. Absent (or not a
+  boolean) means on. Writing one key keeps the other keys of the file.
 
 ## 5. Model catalogue
 
@@ -144,6 +151,15 @@ exit 1. Progress or diagnostics may be written to stderr at any time.
 - `Munshi --fix "<text>"` and `Munshi --polish "<text>"` run one refinement. Success prints the
   refined text followed by a newline. Text that is empty or only whitespace is printed back
   unchanged with exit 0, and no engine is started and no request is made.
+- `Munshi --selection-bar` prints `on` or `off`, the current setting. `Munshi --selection-bar on`
+  and `Munshi --selection-bar off` change the setting (`settings.json`) and print the new state.
+  Any other value fails and changes nothing.
+- `Munshi --bar-decision` reads one JSON object from standard input:
+  `{"text": <string>, "secure": <bool>, "editable": <bool>, "app": <string>}`, where `text` is
+  required, `secure` defaults to `false`, `editable` to `true`, and `app` (the bundle identifier
+  of the app the text is in) may be absent. It prints the selection-bar decision (section 9) for
+  that selection under the current setting: one word on one line. Input that is not a JSON
+  object with a string `text` fails.
 
 ## 7. Engine
 
@@ -213,6 +229,19 @@ At launch, in this order, never two at once:
    (section 10).
 2. When sign-in has finished, failed or been cancelled — or straight away when no sign-in is
    needed — and no catalogue model is installed, the setup window opens.
+3. When the steps above are over (the setup window, if it opened, has closed), a model is
+   installed and Munshi does not have the Accessibility permission, the permission window opens
+   (below). It opens at most once per launch.
+
+### Permission window
+
+- Titled `Turn on Munshi in Accessibility`. Explains that macOS must allow Munshi to show the
+  Fix/Polish bar and run the shortcuts, and how (System Settings → Privacy & Security →
+  Accessibility, switch Munshi on).
+- Buttons **Open Accessibility Settings** (opens System Settings at that page) and **Later**
+  (closes the window).
+- While open it checks the permission about once a second; once granted it says
+  `Munshi is allowed. Select some text to try it.` and offers **Done**, which closes it.
 
 ### Setup window
 
@@ -237,7 +266,7 @@ At launch, in this order, never two at once:
 - If Munshi is opened again while it is already running (for example from Applications or with
   `open`), no second copy starts; the running Munshi shows a window titled `Munshi` with: the
   model in use, whether the shortcuts are allowed (below), buttons **Download models…** (opens
-  the setup window) and **Quit Munshi**, and the hint that Munshi lives in the menu bar and may
+  the setup window) and **Quit Munshi**, whether the selection bar is on, and the hint that Munshi lives in the menu bar and may
   be hidden by the notch when the menu bar is full.
 
 ### Fix and Polish
@@ -251,10 +280,52 @@ At launch, in this order, never two at once:
   permission, Munshi asks macOS to show its permission prompt. Later attempts in the same launch
   do not prompt again: they beep, change nothing and leave an explanation as the last error.
 
+### Selection bar
+
+When the user selects text in another app, a small floating bar with two buttons, **Fix** and
+**Polish**, appears next to the selection.
+
+- **Decision.** Whether the bar appears is decided by this rule, in the core library. Given the
+  selected text, whether the field is secure (a password field), whether it is editable, the
+  bundle identifier of the app, and the setting, the decision is the first that applies:
+  1. `disabled` — the setting is off;
+  2. `own_app` — the app is Munshi itself (`app.munshi.mac`);
+  3. `secure` — the field is a password field;
+  4. `not_editable` — the text cannot be edited (for example a web page or a PDF);
+  5. `empty` — the text, with whitespace and line breaks trimmed from both ends, has fewer than
+     2 characters;
+  6. `too_long` — the text has more than 4000 characters;
+  7. `show` — otherwise. Only this decision shows the bar.
+
+  Characters are user-perceived characters (an emoji with modifiers counts as one).
+- **When Munshi looks.** In menu-bar mode, with the Accessibility permission, an installed model
+  and the setting on, Munshi notices a selection made with the mouse (a drag or a double/triple
+  click) or the keyboard (Shift with arrow, Home, End or Page keys, or ⌘A) in the app in front,
+  reads it through Accessibility, and applies the decision. If the permission is granted while
+  Munshi runs, this starts within a few seconds without restarting. Munshi does not read a
+  selection by copying it, so its looking never touches the clipboard.
+- **Place.** Just below the selection, left-aligned with it; above it when there is no room
+  below; always entirely on the selection's screen. Where the app does not report where the
+  selection is, next to the mouse pointer.
+- **Focus.** The bar never takes focus: the user's app stays in front with its selection, and
+  the first click on a button works.
+- **Using it.** A click on **Fix** or **Polish** refines the selected text in that mode and
+  replaces the selection with the result, the same way as the shortcuts (pasting, so ⌘Z undoes
+  it, then restoring the previous clipboard text). While it works the buttons give way to
+  `Fixing…` or `Polishing…` and the menu-bar item shows the working look. On success the bar
+  goes away. If the app in front changed meanwhile, nothing is pasted. On failure the text is
+  unchanged, the bar shows a short reason for about 2 seconds, Munshi beeps and the reason
+  becomes the menu's last error. When sign-in is required and the user is not signed in, a click
+  starts sign-in instead.
+- **Going away.** The bar disappears when the user clicks elsewhere, presses a key, scrolls or
+  switches app, and after 10 seconds without the pointer over it.
+
 ### Menu
 
 The menu shows, in this order: sign-in state; the two actions (Fix selected text ⌃⌥F, Polish
-selected text ⌃⌥P) and a note that right-click → Services also works; the line
+selected text ⌃⌥P) and a note that right-click → Services also works; a checkbox item
+**Show Fix/Polish bar on selected text** showing and changing the setting (the change takes
+effect at once); the line
 `Shortcuts: allowed` or `Shortcuts: not allowed by macOS (Accessibility)` and, when not allowed,
 an item **Open Accessibility Settings…** that opens System Settings at Privacy & Security →
 Accessibility; the model in use with a submenu of installed models to pick from;

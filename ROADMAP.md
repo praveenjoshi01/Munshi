@@ -42,12 +42,15 @@ and the plain-code verifier must pass (see the README).
 - **Pipeline back in line.** Spec v0.3 covers everything above; 20 checks re-frozen, every feature
   switched off is caught; the independent build passes.
 
-## Next
+### v0.4: Fix and Polish next to the selection (macOS), done
+- A floating **Fix / Polish** bar appears just under text selected in an editable field of any app,
+  without taking focus; clicking pastes the result (⌘Z undoes it) and restores the clipboard.
+- Not shown in password fields, on read-only text, in Munshi itself, or for selections under
+  2 or over 4000 characters; this decision lives in the shared core (`--bar-decision`).
+- Menu checkbox and `--selection-bar on|off`; a window guides the Accessibility permission.
+- Spec v0.4, 22 frozen checks; original and independent build both pass 22/22.
 
-### v0.4: Fix and Polish next to the selection (macOS)
-- A small floating Fix/Polish bar appears when text is selected in any app (the Grammarly/PopClip
-  pattern), replacing the need to remember shortcuts or open the Services submenu.
-- Makes the Accessibility permission central, so onboarding for it must be clear.
+## Next
 
 ### Public macOS release (waits for Apple Developer Program enrolment)
 - Until then: users build from GitHub with `scripts/install.sh` (see `docs/index.html`).

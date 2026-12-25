@@ -25,6 +25,8 @@ enum CLI {
         case "--use": use(rest)
         case "--fix": refine(rest, .fix)
         case "--polish": refine(rest, .polish)
+        case "--selection-bar": selectionBar(rest)
+        case "--bar-decision": barDecision(rest)
         default: fail("Unknown option \(cmd). Use --models, --download <id> --accept, --use <id>, --fix <text> or --polish <text>.")
         }
     }
@@ -82,6 +84,31 @@ enum CLI {
         guard store.isInstalled(m) else { fail("Model \(m.id) is not installed.") }
         do { try store.setPickedModel(m.id) } catch { fail("Could not save the setting.") }
         succeed(m.id)
+    }
+
+    private static func selectionBar(_ rest: [String]) -> Never {
+        let store = Env.store
+        switch rest.count {
+        case 0: succeed(store.selectionBarEnabled() ? "on" : "off")
+        case 1 where rest[0] == "on" || rest[0] == "off":
+            do { try store.setSelectionBar(rest[0] == "on") } catch { fail("Could not save the setting.") }
+            succeed(rest[0])
+        default: fail("--selection-bar takes no value, on or off.")
+        }
+    }
+
+    private static func barDecision(_ rest: [String]) -> Never {
+        guard rest.isEmpty else { fail("--bar-decision takes no arguments; it reads JSON from standard input.") }
+        let data = FileHandle.standardInput.readDataToEndOfFile()
+        guard let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let text = obj["text"] as? String else {
+            fail("Input must be a JSON object with a string \"text\".")
+        }
+        let secure = (obj["secure"] as? Bool) ?? false
+        let editable = (obj["editable"] as? Bool) ?? true
+        let app = obj["app"] as? String
+        succeed(BarDecision.decide(text: text, secure: secure, editable: editable, app: app,
+                                   enabled: Env.store.selectionBarEnabled()).rawValue)
     }
 
     private static func refine(_ rest: [String], _ mode: Mode) -> Never {

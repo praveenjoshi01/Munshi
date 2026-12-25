@@ -9,7 +9,7 @@ A *munshi* was the trusted scribe who turned what you said into a well-written l
 - **Fix**: corrects spelling, grammar and punctuation and keeps your own words and tone. Hinglish stays Hinglish.
 - **Polish**: rewrites your text as clear, professional English, including from Hindi or Hinglish.
 
-Select text in almost any app and press **⌃⌥F** (Fix) or **⌃⌥P** (Polish), or right-click → **Services → Munshi: Fix / Munshi: Polish**. The selection is replaced in place.
+Select text in an editable field and a small **Fix / Polish** bar appears next to it (turn it off from the menu). Or press **⌃⌥F** (Fix) or **⌃⌥P** (Polish), or right-click → **Services → Munshi: Fix / Munshi: Polish**. The selection is replaced in place.
 
 Status: macOS preview (v0.2). Windows, iPhone and Android follow, in that order: see the [roadmap](ROADMAP.md).
 
@@ -56,7 +56,7 @@ build/Munshi.app/Contents/MacOS/Munshi --polish "kal meeting hai, sab log time p
 |---|---|
 | `core/` | What every platform shares: the Fix/Polish prompts, the pipeline and catalogue rules ([core/README.md](core/README.md)), real-model test sentences |
 | `Sources/MunshiCore/` | That core in Swift, Foundation only (reusable on iPhone); prompts generated from `core/prompts/` |
-| `Sources/Munshi/` | The macOS app: menu bar, Services, shortcuts, setup window, engine process, downloads, sign-in |
+| `Sources/Munshi/` | The macOS app: menu bar, selection bar, Services, shortcuts, setup window, engine process, downloads, sign-in |
 | `Resources/` | Info.plist, model catalogue, app icon |
 | `scripts/` | Build, install, engine fetch, signing certificate, icon and prompt generators |
 | `docs/` | Getting-started page |

@@ -39,6 +39,22 @@ enum Store {
         try data.write(to: settingsFile, options: .atomic)
     }
 
+    /// The floating Fix/Polish bar setting; on when the key is absent.
+    static var selectionBarEnabled: Bool {
+        // Only a real JSON boolean counts; numbers, strings, null and lists mean on.
+        guard let v = readSettings()["selection_bar"], CFGetTypeID(v as CFTypeRef) == CFBooleanGetTypeID(),
+              let b = v as? Bool else { return true }
+        return b
+    }
+
+    static func setSelectionBar(_ on: Bool) throws {
+        try ensureDir(home)
+        var s = readSettings()
+        s["selection_bar"] = on
+        let data = try JSONSerialization.data(withJSONObject: s, options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: settingsFile, options: .atomic)
+    }
+
     // MARK: Catalogue
 
     /// Contents/Resources of the bundle that holds the running binary.

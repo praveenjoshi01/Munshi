@@ -4,6 +4,7 @@ import AppKit
 //   Munshi --models
 //   Munshi --download <id> --accept
 //   Munshi --use <id>
+//   Munshi --selection-bar [on|off]     Munshi --bar-decision (JSON on stdin)
 //   Munshi --fix "<text>"     Munshi --polish "<text>"
 // Success: exit 0. Failure: nothing on stdout, one line on stderr, exit 1.
 
@@ -72,6 +73,31 @@ func runCommandLine(_ args: [String]) -> Never {
             let mode: Mode = cmd == "--fix" ? .fix : .polish
             let result = try Refiner.refineSync(rest[0], mode: mode)
             succeed(result)
+
+        case "--selection-bar":
+            if rest.isEmpty { succeed(Store.selectionBarEnabled ? "on" : "off") }
+            guard rest.count == 1, rest[0] == "on" || rest[0] == "off" else {
+                fail("Usage: Munshi --selection-bar [on|off]")
+            }
+            try Store.setSelectionBar(rest[0] == "on")
+            succeed(rest[0])
+
+        case "--bar-decision":
+            let input = FileHandle.standardInput.readDataToEndOfFile()
+            guard let obj = (try? JSONSerialization.jsonObject(with: input)) as? [String: Any] else {
+                fail("--bar-decision needs one JSON object on stdin.")
+            }
+            guard obj["text"] is String,
+                  (obj["secure"] == nil || obj["secure"] is Bool),
+                  (obj["editable"] == nil || obj["editable"] is Bool),
+                  (obj["app"] == nil || obj["app"] is String || obj["app"] is NSNull) else {
+                fail("--bar-decision: text must be a string; secure and editable must be booleans; app a string.")
+            }
+            let ctx = SelectionContext(text: obj["text"] as? String ?? "",
+                                       secure: obj["secure"] as? Bool ?? false,
+                                       editable: obj["editable"] as? Bool ?? true,
+                                       appBundleID: obj["app"] as? String)
+            succeed(SelectionBar.decide(ctx, enabled: Store.selectionBarEnabled).rawValue)
 
         default:
             fail("Unknown option: \(cmd)")

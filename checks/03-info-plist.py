@@ -15,7 +15,7 @@ except Exception:
     fail("the bundle's Info.plist is not a readable property list")
 
 for key, want in (("CFBundleName", "Munshi"), ("CFBundleExecutable", "Munshi"),
-                  ("CFBundleIdentifier", "app.munshi.mac"), ("CFBundleShortVersionString", "0.3.0"),
+                  ("CFBundleIdentifier", "app.munshi.mac"), ("CFBundleShortVersionString", "0.4.0"),
                   ("CFBundleIconFile", "AppIcon")):
     if pl.get(key) != want:
         fail("Info.plist %s is %r instead of %r" % (key, pl.get(key), want))

@@ -51,6 +51,22 @@ public struct Store {
         try data.write(to: settingsURL, options: .atomic)
     }
 
+    /// `selection_bar` in settings; absent or not a boolean means on.
+    public func selectionBarEnabled() -> Bool {
+        // A JSON number (0 or 1) also bridges to Bool, so require a real boolean.
+        guard let n = readSettings()["selection_bar"] as? NSNumber,
+              CFGetTypeID(n) == CFBooleanGetTypeID() else { return true }
+        return n.boolValue
+    }
+
+    public func setSelectionBar(_ on: Bool) throws {
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        var s = readSettings()
+        s["selection_bar"] = on
+        let data = try JSONSerialization.data(withJSONObject: s, options: [.sortedKeys])
+        try data.write(to: settingsURL, options: .atomic)
+    }
+
     // MARK: memory
 
     /// Physical memory in whole GB, or `MUNSHI_RAM_GB` when set to a positive integer.

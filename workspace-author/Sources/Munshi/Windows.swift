@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import ApplicationServices
 import MunshiCore
 
 private func label(_ s: String, size: CGFloat = 13, bold: Bool = false, color: NSColor = .labelColor) -> NSTextField {
@@ -64,6 +65,9 @@ final class SetupWindowController: NSObject {
     private var downloading = false
     private var installedMessage = false
     var onModelsChanged: () -> Void = {}
+    private(set) var isOpen = false
+    /// Called once each time the window closes.
+    var onClose: () -> Void = {}
 
     override init() {
         super.init()
@@ -88,6 +92,10 @@ final class SetupWindowController: NSObject {
         status.preferredMaxLayoutWidth = 460
         let content = stack([title, rowsStack, note, progress, progressLabel, status, bar])
         window = makeWindow(title: "Munshi Setup", content: content, width: 500)
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+            self?.isOpen = false
+            self?.onClose()
+        }
     }
 
     func show() {
@@ -96,6 +104,7 @@ final class SetupWindowController: NSObject {
             selectedID = nil   // the recommended model is selected whenever the window opens
         }
         reload()
+        isOpen = true
         present(window)
     }
 
@@ -206,6 +215,7 @@ final class InfoWindowController: NSObject {
     var openSetup: () -> Void = {}
     var quit: () -> Void = {}
     var shortcutsAllowed: () -> Bool = { false }
+    private let bar = label("")
 
     override init() {
         super.init()
@@ -215,8 +225,8 @@ final class InfoWindowController: NSObject {
         hint.preferredMaxLayoutWidth = 380
         let dl = NSButton(title: "Download models…", target: self, action: #selector(setup))
         let q = NSButton(title: "Quit Munshi", target: self, action: #selector(quitApp))
-        let bar = NSStackView(views: [dl, q]); bar.orientation = .horizontal; bar.spacing = 8
-        window = makeWindow(title: "Munshi", content: stack([title, model, shortcuts, bar, hint]), width: 420)
+        let buttons = NSStackView(views: [dl, q]); buttons.orientation = .horizontal; buttons.spacing = 8
+        window = makeWindow(title: "Munshi", content: stack([title, model, shortcuts, self.bar, buttons, hint]), width: 420)
     }
 
     func show() {
@@ -226,9 +236,62 @@ final class InfoWindowController: NSObject {
             model.stringValue = "Model in use: none — download a model to start."
         }
         shortcuts.stringValue = shortcutsAllowed() ? "Shortcuts: allowed" : "Shortcuts: not allowed by macOS (Accessibility)"
+        bar.stringValue = Env.store.selectionBarEnabled() ? "Selection bar: on" : "Selection bar: off"
         present(window)
     }
 
     @objc private func setup() { openSetup() }
     @objc private func quitApp() { quit() }
+}
+
+// MARK: - Permission window
+
+final class PermissionWindowController: NSObject {
+    private var window: NSWindow!
+    private let message = label("")
+    private let openButton = NSButton(title: "Open Accessibility Settings", target: nil, action: nil)
+    private let laterButton = NSButton(title: "Later", target: nil, action: nil)
+    private let doneButton = NSButton(title: "Done", target: nil, action: nil)
+    private var timer: Timer?
+    private var granted = false
+
+    override init() {
+        super.init()
+        let title = label("Turn on Munshi in Accessibility", size: 15, bold: true)
+        message.stringValue = "macOS must allow Munshi before it can show the Fix/Polish bar next to selected text and run the keyboard shortcuts.\n\nOpen System Settings → Privacy & Security → Accessibility, then switch Munshi on."
+        message.preferredMaxLayoutWidth = 400
+        openButton.target = self; openButton.action = #selector(openSettings)
+        laterButton.target = self; laterButton.action = #selector(close)
+        doneButton.target = self; doneButton.action = #selector(close)
+        doneButton.isHidden = true
+        let bar = NSStackView(views: [openButton, laterButton, doneButton]); bar.orientation = .horizontal; bar.spacing = 8
+        window = makeWindow(title: "Turn on Munshi in Accessibility", content: stack([title, message, bar]), width: 440)
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+            self?.timer?.invalidate(); self?.timer = nil
+        }
+    }
+
+    func show() {
+        granted = false
+        doneButton.isHidden = true; openButton.isHidden = false; laterButton.isHidden = false
+        check()
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.check() }
+        present(window)
+    }
+
+    private func check() {
+        guard !granted, AXIsProcessTrusted() else { return }
+        granted = true
+        message.stringValue = "Munshi is allowed. Select some text to try it."
+        openButton.isHidden = true; laterButton.isHidden = true; doneButton.isHidden = false
+        doneButton.keyEquivalent = "\r"
+    }
+
+    @objc private func openSettings() {
+        if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(u)
+        }
+    }
+    @objc private func close() { window.close() }
 }

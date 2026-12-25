@@ -1,8 +1,10 @@
 #!/usr/bin/python3 -B
 """Section 9: started with no arguments the app stays running. With no catalogue model installed
 (none, or only a file of the wrong size) it shows the setup window, but downloads nothing and starts
-no engine before any user action; with a model installed it opens no window at launch and starts no
-engine until first use. Skipped for builds with a Google client ID (sign-in would start first)."""
+no engine before any user action; with a model installed it starts no engine until first use. The
+first-run windows open one at a time (never two windows at once). Whether the permission window
+opens depends on the Accessibility permission of the binary, so it is not asserted. Skipped for
+builds with a Google client ID (sign-in would start first)."""
 import json, os, plistlib, signal, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from munshi import fail, workspace_arg, binary_path, Home, entry, write_catalog, build_env, FakeEngine, Server, Response, LIB, fake_user_home
@@ -27,6 +29,11 @@ def windows(pid):
         return None
 
 
+def count_windows(ws_list):
+    return sum(1 for w in ws_list or [] if w.get("layer") == 0 and w.get("onscreen")
+               and w["bounds"]["Width"] >= 150 and w["bounds"]["Height"] >= 100)
+
+
 def has_window(ws_list):
     return any(w.get("layer") == 0 and w.get("onscreen") and w["bounds"]["Width"] >= 150 and w["bounds"]["Height"] >= 100
                for w in ws_list or [])
@@ -48,17 +55,22 @@ with Server() as dl:
                                 cwd=fake_user_home(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                 stderr=subprocess.DEVNULL, start_new_session=True)
         seen = None
+        most = 0
         try:
             deadline = time.time() + 4
             while time.time() < deadline:
                 time.sleep(0.5)
                 if proc.poll() is not None:
                     break
+                w = windows(proc.pid)
+                most = max(most, count_windows(w))
                 if not seen:
-                    seen = has_window(windows(proc.pid))
+                    seen = has_window(w)
             alive = proc.poll() is None
             if alive and not seen:
-                seen = has_window(windows(proc.pid))
+                w = windows(proc.pid)
+                most = max(most, count_windows(w))
+                seen = has_window(w)
             code = proc.returncode
         finally:
             if proc.poll() is None:
@@ -80,6 +92,6 @@ with Server() as dl:
             fail("the app started %s launched the engine before any refinement was asked for" % state)
         if not installed and not seen:
             fail("the app started %s did not show the first-run setup window" % state)
-        if installed and seen:
-            fail("the app started with a model installed opened a window at launch")
+        if most > 1:
+            fail("the app started %s showed %d windows at once (the first-run steps must come one at a time)" % (state, most))
 sys.exit(0)

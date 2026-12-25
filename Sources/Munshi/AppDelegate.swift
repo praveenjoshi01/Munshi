@@ -6,6 +6,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var askedForAccessibility = false
     private let setup = SetupWindowController()
     private let about = AboutWindowController()
+    private let accessibility = AccessibilityWindowController()
+    private let watcher = SelectionWatcher()
+    private let bar = FloatingBar()
+    private var watcherPoll: Timer?
+    private var shownAccessibilityOnboarding = false
     private var busy = false { didSet { updateStatusLook() } }
 
     private func updateStatusLook() {
@@ -38,7 +43,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.image = Self.menuBarImage()
         statusItem.button?.imagePosition = .imageOnly
         updateStatusLook()
-        setup.onChange = { [weak self] in self?.about.refresh() }
+        setup.onChange = { [weak self] in self?.about.refresh(); self?.refreshWatcher() }
+        setup.onClose = { [weak self] in self?.maybeShowAccessibilityOnboarding() }
+        watcher.onShow = { [weak self] ctx, rect, app in self?.barSelectionText = ctx.text; self?.bar.show(near: rect, owner: app) }
+        watcher.onHide = { [weak self] in self?.bar.hide() }
+        bar.onChoose = { [weak self] mode in self?.runFromBar(mode) }
         about.onDownload = { [weak self] in self?.setup.show() }
         let menu = NSMenu()
         menu.delegate = self
@@ -52,6 +61,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         HotKeys.register()
 
         // First run, one thing at a time: sign-in first, then (if no model is installed) the setup window.
+        refreshWatcher()
+        watcherPoll = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refreshWatcher() }
         if GoogleAuth.shared.isConfigured, !GoogleAuth.shared.isSignedIn {
             GoogleAuth.shared.signIn { [weak self] error in
                 self?.lastError = error?.localizedDescription
@@ -65,8 +76,78 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Nothing is fetched until the user clicks Download in the window.
     private func showSetupIfNoModel() {
         if let catalog = try? Store.loadCatalog(), !catalog.contains(where: Store.isInstalled) {
-            setup.show()
+            setup.show()   // the accessibility step follows when this window closes with a model installed
+        } else {
+            maybeShowAccessibilityOnboarding()
         }
+    }
+
+    private var modelInstalled: Bool {
+        (try? Store.loadCatalog())?.contains(where: Store.isInstalled) ?? false
+    }
+
+    /// Third first-run step: once per launch, only with a model installed and Accessibility missing.
+    private func maybeShowAccessibilityOnboarding() {
+        guard !shownAccessibilityOnboarding, modelInstalled, !AXIsProcessTrusted() else { return }
+        shownAccessibilityOnboarding = true
+        accessibility.show()
+    }
+
+    // MARK: Floating bar
+
+    /// Runs the watcher only when the setting is on, a model is installed and Accessibility is granted.
+    /// The poll never prompts (AXIsProcessTrusted without options).
+    private func refreshWatcher() {
+        let want = Store.selectionBarEnabled && modelInstalled && AXIsProcessTrusted()
+        if want, !watcher.isRunning { watcher.start() }
+        else if !want, watcher.isRunning { watcher.stop() }
+    }
+
+    private func runFromBar(_ mode: Mode) {
+        guard !busy, !bar.isWorking else { return }
+        guard allowed() else { bar.hide(); return }
+        let owner = bar.ownerBundleID
+        let ownerPID = bar.ownerPID
+        // The panel is non-activating, so the other app should still be in front. Verify.
+        func ownerStillFront() -> Bool {
+            let front = NSWorkspace.shared.frontmostApplication
+            return front?.processIdentifier == ownerPID && front?.bundleIdentifier == owner
+        }
+        guard ownerStillFront(), let text = barSelectionText else {
+            failBar("Selection changed")
+            return
+        }
+        bar.showWorking(mode)
+        busy = true
+        Task { @MainActor in
+            defer { busy = false }
+            let previous = NSPasteboard.general.string(forType: .string)
+            do {
+                let result = try await Refiner.refine(text, mode: mode)
+                guard ownerStillFront() else { throw MunshiError("The app in front changed.") }
+                await Selection.replace(with: result, restoring: previous)
+                lastError = nil
+                bar.finishSuccess()
+            } catch {
+                lastError = error.localizedDescription
+                failBar(Self.shortReason(error))
+            }
+        }
+    }
+
+    /// The selection's text as read when the bar appeared (any change hides the bar first).
+    private var barSelectionText: String?
+
+    private func failBar(_ reason: String) {
+        NSSound.beep()
+        if reason == "Selection changed" { lastError = "The selection changed before Munshi could refine it." }
+        bar.finishFailure(reason)
+    }
+
+    private static func shortReason(_ e: Error) -> String {
+        let m = e.localizedDescription
+        if m.hasPrefix("No model") { return "No model installed" }
+        return m.count > 40 ? "Couldn't refine this text" : m
     }
 
     /// Munshi opened again while running (Applications, `open`): show the "Munshi" window.
@@ -154,6 +235,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let id = item.representedObject as? String else { return }
         do { try Store.setPick(id); lastError = nil } catch { lastError = error.localizedDescription }
     }
+    @objc private func toggleBar() {
+        do { try Store.setSelectionBar(!Store.selectionBarEnabled); lastError = nil } catch { lastError = error.localizedDescription }
+        refreshWatcher()
+    }
     @objc private func showSetup() { setup.show() }
     @objc private func openAccessibilitySettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
@@ -184,6 +269,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(action("Fix selected text", #selector(fixSelection), key: "f", mods: mods))
         menu.addItem(action("Polish selected text", #selector(polishSelection), key: "p", mods: mods))
         menu.addItem(info("Or right-click a selection → Services"))
+        let barItem = action("Show Fix/Polish bar on selected text", #selector(toggleBar))
+        barItem.state = Store.selectionBarEnabled ? .on : .off
+        menu.addItem(barItem)
         if Selection.isTrusted(prompt: false) {
             menu.addItem(info("Shortcuts: allowed"))
         } else {
@@ -240,6 +328,7 @@ final class AboutWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private let modelLine = NSTextField(labelWithString: "")
     private let shortcutLine = NSTextField(labelWithString: "")
+    private let barLine = NSTextField(labelWithString: "")
     var onDownload: (() -> Void)?
 
     func show() {
@@ -256,6 +345,8 @@ final class AboutWindowController: NSObject, NSWindowDelegate {
         shortcutLine.stringValue = Selection.isTrusted(prompt: false)
             ? "Shortcuts: allowed"
             : "Shortcuts: not allowed by macOS (Accessibility)"
+        barLine.stringValue = "Fix/Polish bar on selected text: \(Store.selectionBarEnabled ? "on" : "off")"
+            + (Selection.isTrusted(prompt: false) ? "" : " (needs Accessibility)")
     }
 
     private func build() {
@@ -277,7 +368,7 @@ final class AboutWindowController: NSObject, NSWindowDelegate {
         let quit = NSButton(title: "Quit Munshi", target: self, action: #selector(quit))
         let row = NSStackView(views: [download, quit])
         row.spacing = 8
-        for v in [modelLine, shortcutLine, hint, row] as [NSView] { stack.addArrangedSubview(v) }
+        for v in [modelLine, shortcutLine, barLine, hint, row] as [NSView] { stack.addArrangedSubview(v) }
         w.contentView = stack
         w.setContentSize(stack.fittingSize)
         window = w

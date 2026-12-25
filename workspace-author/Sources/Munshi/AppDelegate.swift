@@ -22,6 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let signIn = SignIn(clientID: Env.googleClientID)
     private let setup = SetupWindowController()
     private let info = InfoWindowController()
+    private let permission = PermissionWindowController()
+    private var bar: SelectionBarController!
+    private var permissionShown = false
     private var serviceProvider: ServiceProvider?
     private var lastError: String?
     private var working = 0
@@ -55,6 +58,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSUpdateDynamicServices()
         registerHotKeys()
 
+        bar = SelectionBarController()
+        bar.isReady = { [weak self] in self?.anyModelInstalled() ?? false }
+        bar.gate = { [weak self] in self?.gate() }
+        bar.refine = { [weak self] text, mode, done in self?.refine(text, mode: mode, completion: done) }
+        bar.paste = { [weak self] text in self?.pasteReplacing(text) }
+        bar.reportError = { [weak self] msg in self?.lastError = msg }
+
         // First run, one thing at a time: sign-in, then setup.
         if signIn.isRequired && signIn.account == nil {
             startSignIn { [weak self] in self?.openSetupIfNoModel() }
@@ -74,13 +84,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func showInfo() { info.show() }
 
+    private func anyModelInstalled() -> Bool {
+        guard let c = try? Env.loadCatalog() else { return false }
+        return c.models.contains(where: Env.store.isInstalled)
+    }
+
+    /// First-run steps 2 and 3: setup window, and when it is over, the permission window.
     private func openSetupIfNoModel() {
         do {
             let c = try Env.loadCatalog()
-            if !c.models.contains(where: Env.store.isInstalled) { setup.show() }
+            if !c.models.contains(where: Env.store.isInstalled) {
+                setup.onClose = { [weak self] in
+                    self?.setup.onClose = {}
+                    DispatchQueue.main.async { self?.openPermissionIfNeeded() }
+                }
+                setup.show()
+                return
+            }
         } catch {
             lastError = error.localizedDescription
         }
+        openPermissionIfNeeded()
+    }
+
+    private func openPermissionIfNeeded() {
+        guard !permissionShown, anyModelInstalled(), !AXIsProcessTrusted() else { return }
+        permissionShown = true
+        permission.show()
     }
 
     // MARK: status item
@@ -148,6 +178,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(plain("Right-click → Services also works"))
         menu.addItem(.separator())
 
+        let barItem = NSMenuItem(title: "Show Fix/Polish bar on selected text", action: #selector(toggleBar), keyEquivalent: "")
+        barItem.target = self; barItem.isEnabled = true
+        barItem.state = Env.store.selectionBarEnabled() ? .on : .off
+        menu.addItem(barItem)
+
         // shortcut permission
         let allowed = AXIsProcessTrusted()
         menu.addItem(plain(allowed ? "Shortcuts: allowed" : "Shortcuts: not allowed by macOS (Accessibility)"))
@@ -196,6 +231,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(q)
     }
 
+    @objc private func toggleBar() {
+        do { try Env.store.setSelectionBar(!Env.store.selectionBarEnabled()) } catch { lastError = "Could not save the setting." }
+        bar.settingChanged()
+    }
+
     @objc private func fixClicked() { runShortcut(.fix) }
     @objc private func polishClicked() { runShortcut(.polish) }
     @objc private func openSetup() { setup.show() }
@@ -223,7 +263,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: refine (shared)
 
-    private func gate() -> String? {
+    func gate() -> String? {
         if !signIn.isSatisfied {
             startSignIn {}
             return "Sign in with Google first."
@@ -232,7 +272,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Runs on a background queue; completion on the main queue.
-    private func refine(_ text: String, mode: Mode, completion: @escaping (Result<String, Error>) -> Void) {
+    func refine(_ text: String, mode: Mode, completion: @escaping (Result<String, Error>) -> Void) {
         beginWork()
         refineQueue.async {
             let r = Result { try Refiner.refine(text, mode: mode) }
@@ -342,6 +382,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             }
             poll()
+        }
+    }
+
+    /// Replace the selection in the front app by pasting, then restore the previous clipboard text.
+    func pasteReplacing(_ text: String) {
+        let pb = NSPasteboard.general
+        let previous = pb.string(forType: .string)
+        pb.clearContents()
+        pb.setString(text, forType: .string)
+        AppDelegate.postKey(CGKeyCode(kVK_ANSI_V))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            pb.clearContents()
+            if let p = previous { pb.setString(p, forType: .string) }
         }
     }
 

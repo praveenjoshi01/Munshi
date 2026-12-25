@@ -11,6 +11,7 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
     private let doneButton = NSButton(title: "Done", target: nil, action: nil)
     private var downloader: Downloader?
     var onChange: (() -> Void)?
+    var onClose: (() -> Void)?
 
     func show() {
         if window == nil { build() }
@@ -168,5 +169,6 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
         window = nil
         radios = []
         onChange?()
+        onClose?()
     }
 }
