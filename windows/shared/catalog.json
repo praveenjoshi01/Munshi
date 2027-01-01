@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "gemma4-e4b",
+      "name": "Gemma 4 E4B",
+      "file": "gemma-4-E4B-it-Q4_0.gguf",
+      "url": "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_0.gguf",
+      "sha256": "a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2",
+      "size_bytes": 4590807392,
+      "min_ram_gb": 8,
+      "recommended_ram_gb": 8
+    },
+    {
+      "id": "gemma4-12b",
+      "name": "Gemma 4 12B",
+      "file": "gemma-4-12B-it-Q4_0.gguf",
+      "url": "https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/main/gemma-4-12B-it-Q4_0.gguf",
+      "sha256": "3712b9bd32cae83a22f67ee7a4466d8d7a4f21646ac8a07d19bf9418e8767a70",
+      "size_bytes": 7219673216,
+      "min_ram_gb": 16,
+      "recommended_ram_gb": 24
+    }
+  ]
+}

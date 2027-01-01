@@ -1,0 +1,34 @@
+@import 'tailwindcss';
+
+/* The colours of the logo. */
+@theme {
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'Nirmala UI', system-ui, sans-serif;
+  --color-ink-50: #f8f8fc;
+  --color-ink-100: #ebecf8;
+  --color-ink-200: #d5d7f0;
+  --color-ink-500: #5a60a8;
+  --color-ink-600: #3b41c5;
+  --color-ink-700: #2d329f;
+  --color-ink-900: #141852;
+  --color-marigold: #f6a623;
+}
+
+body {
+  /* What scrolls does so inside the page. A scroll bar here would rewrap the card while its window grows. */
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+.working-bar {
+  animation: working 1.4s ease-in-out infinite;
+}
+
+@keyframes working {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}

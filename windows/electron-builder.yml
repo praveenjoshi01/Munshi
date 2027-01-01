@@ -1,0 +1,28 @@
+appId: app.munshi.windows
+productName: Munshi
+directories:
+  output: dist
+  # Holds the icon for the program and the installer.
+  buildResources: assets
+files:
+  - out/**
+  - package.json
+  # koffi ships its sources, and a library per platform.
+  - "!node_modules/koffi/{doc,vendor}/**"
+  - "!node_modules/koffi/**/*.{cc,hh,inc,S,asm}"
+  - "!node_modules/@koromix/koffi-!(win32-x64)/**"
+electronLanguages: en-US
+extraResources:
+  - from: vendor/engine
+    to: engine
+extraFiles:
+  - from: scripts/munshi-cli.cmd
+    to: munshi-cli.cmd
+win:
+  target: nsis
+  icon: assets/icon.ico
+nsis:
+  # Installs for the current user, so no administrator prompt.
+  oneClick: true
+  perMachine: false
+  artifactName: Munshi-Setup-${version}.${ext}

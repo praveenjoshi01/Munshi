@@ -1,0 +1,37 @@
+{
+  "name": "munshi-windows",
+  "productName": "Munshi",
+  "version": "0.2.4",
+  "private": true,
+  "description": "Munshi for Windows: Fix and Polish selected text with an AI model that runs on this PC.",
+  "author": "Munshi",
+  "main": "out/main/index.js",
+  "scripts": {
+    "engine": "node scripts/fetch-engine.mjs",
+    "dev": "electron-vite dev",
+    "build": "npm run typecheck && electron-vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dist": "npm run engine && npm run build && electron-builder --win --x64 --publish never"
+  },
+  "dependencies": {
+    "koffi": "^3.5.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "fflate": "^0.8.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
